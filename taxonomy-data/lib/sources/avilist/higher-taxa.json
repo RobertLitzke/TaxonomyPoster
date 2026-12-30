@@ -1,0 +1,176 @@
+{
+  "_comment": "Everything AviList does not supply: the tiers between class and family, and their English names. A bare string is an AviList family. Orders and families come from AviList; this file only arranges them, and avilist.mjs refuses to build if it disagrees with AviList. Sibling order is display order. Major clades and subclades follow Stiller et al. 2024 (Nature), with Afroaves and Australaves from Prum et al. 2015; passerine suborders down to superfamilies follow Oliveros et al. 2019 (PNAS), except Emberizoidea, Paroidea and Nectarinioidea, which keep the names the Pacific Northwest poster and Cracraft 2014 use. Single-family tiers are left out because they add a ring of nothing, and an order holding one family has no English name of its own: the family beneath it carries it.",
+  "children": [
+    { "name": "Palaeognathae", "rank": "clade", "common": "Ratites & Tinamous", "children": [
+      { "name": "Struthioniformes", "rank": "order", "children": ["Struthionidae"] },
+      { "name": "Rheiformes", "rank": "order", "children": ["Rheidae"] },
+      { "name": "Tinamiformes", "rank": "order", "children": ["Tinamidae"] },
+      { "name": "Casuariiformes", "rank": "order", "children": ["Casuariidae"] },
+      { "name": "Apterygiformes", "rank": "order", "children": ["Apterygidae"] }
+    ] },
+
+    { "name": "Galloanserae", "rank": "clade", "common": "Waterfowl & Landfowl", "children": [
+      { "name": "Anseriformes", "rank": "order", "common": "Screamers & Waterfowl", "children": [
+        "Anhimidae",
+        { "name": "Anseres", "rank": "suborder", "common": "Waterfowl", "children": ["Anseranatidae", "Anatidae"] }
+      ] },
+      { "name": "Galliformes", "rank": "order", "common": "Landfowl", "children": [
+        "Megapodiidae",
+        "Cracidae",
+        { "name": "Phasiani", "rank": "suborder", "common": "Pheasants, Quail & Guineafowl", "children": ["Numididae", "Odontophoridae", "Phasianidae"] }
+      ] }
+    ] },
+
+    { "name": "Mirandornithes", "rank": "clade", "common": "Flamingos & Grebes", "children": [
+      { "name": "Phoenicopteriformes", "rank": "order", "children": ["Phoenicopteridae"] },
+      { "name": "Podicipediformes", "rank": "order", "children": ["Podicipedidae"] }
+    ] },
+
+    { "name": "Columbimorphae", "rank": "clade", "common": "Pigeons, Sandgrouse & Mesites", "children": [
+      { "name": "Mesitornithiformes", "rank": "order", "children": ["Mesitornithidae"] },
+      { "name": "Pterocliformes", "rank": "order", "children": ["Pteroclidae"] },
+      { "name": "Columbiformes", "rank": "order", "children": ["Columbidae"] }
+    ] },
+
+    { "name": "Otidimorphae", "rank": "clade", "common": "Cuckoos, Bustards & Turacos", "children": [
+      { "name": "Musophagiformes", "rank": "order", "children": ["Musophagidae"] },
+      { "name": "Otidiformes", "rank": "order", "children": ["Otididae"] },
+      { "name": "Cuculiformes", "rank": "order", "children": ["Cuculidae"] }
+    ] },
+
+    { "name": "Gruae", "rank": "clade", "common": "Hoatzin, Cranes & Shorebirds", "children": [
+      { "name": "Opisthocomiformes", "rank": "order", "children": ["Opisthocomidae"] },
+      { "name": "Gruimorphae", "rank": "subclade", "common": "Cranes, Rails & Shorebirds", "children": [
+        { "name": "Gruiformes", "rank": "order", "common": "Cranes & Rails", "children": [
+          { "name": "Grui", "rank": "suborder", "common": "Cranes & Allies", "children": ["Psophiidae", "Aramidae", "Gruidae"] },
+          { "name": "Ralli", "rank": "suborder", "common": "Rails & Allies", "children": ["Heliornithidae", "Sarothruridae", "Rallidae"] }
+        ] },
+        { "name": "Charadriiformes", "rank": "order", "common": "Shorebirds, Gulls & Auks", "children": [
+          { "name": "Charadrii", "rank": "suborder", "common": "Plovers & Allies", "children": ["Pluvianellidae", "Chionidae", "Burhinidae", "Pluvianidae", "Recurvirostridae", "Ibidorhynchidae", "Haematopodidae", "Charadriidae"] },
+          { "name": "Scolopaci", "rank": "suborder", "common": "Sandpipers & Allies", "children": ["Pedionomidae", "Thinocoridae", "Rostratulidae", "Jacanidae", "Scolopacidae"] },
+          { "name": "Lari", "rank": "suborder", "common": "Gulls, Auks & Allies", "children": ["Turnicidae", "Dromadidae", "Glareolidae", "Stercorariidae", "Alcidae", "Laridae"] }
+        ] }
+      ] }
+    ] },
+
+    { "name": "Phaethoquornithes", "rank": "clade", "common": "Seabirds & Waterbirds", "children": [
+      { "name": "Eurypygimorphae", "rank": "subclade", "common": "Sunbittern, Kagu & Tropicbirds", "children": [
+        { "name": "Eurypygiformes", "rank": "order", "common": "Sunbittern & Kagu", "children": ["Eurypygidae", "Rhynochetidae"] },
+        { "name": "Phaethontiformes", "rank": "order", "children": ["Phaethontidae"] }
+      ] },
+      { "name": "Aequornithes", "rank": "subclade", "common": "Core Waterbirds", "children": [
+        { "name": "Gaviiformes", "rank": "order", "children": ["Gaviidae"] },
+        { "name": "Sphenisciformes", "rank": "order", "children": ["Spheniscidae"] },
+        { "name": "Procellariiformes", "rank": "order", "common": "Tubenoses", "children": ["Diomedeidae", "Oceanitidae", "Hydrobatidae", "Procellariidae"] },
+        { "name": "Ciconiiformes", "rank": "order", "children": ["Ciconiidae"] },
+        { "name": "Suliformes", "rank": "order", "common": "Boobies, Cormorants & Frigatebirds", "children": ["Fregatidae", "Sulidae", "Anhingidae", "Phalacrocoracidae"] },
+        { "name": "Pelecaniformes", "rank": "order", "common": "Pelicans, Herons & Ibises", "children": ["Threskiornithidae", "Balaenicipitidae", "Scopidae", "Pelecanidae", "Ardeidae"] }
+      ] }
+    ] },
+
+    { "name": "Strisores", "rank": "clade", "common": "Nightbirds, Swifts & Hummingbirds", "children": [
+      { "name": "Caprimulgiformes", "rank": "order", "children": ["Caprimulgidae"] },
+      { "name": "Steatornithiformes", "rank": "order", "children": ["Steatornithidae"] },
+      { "name": "Nyctibiiformes", "rank": "order", "children": ["Nyctibiidae"] },
+      { "name": "Podargiformes", "rank": "order", "children": ["Podargidae"] },
+      { "name": "Aegotheliformes", "rank": "order", "children": ["Aegothelidae"] },
+      { "name": "Apodiformes", "rank": "order", "common": "Swifts & Hummingbirds", "children": ["Hemiprocnidae", "Apodidae", "Trochilidae"] }
+    ] },
+
+    { "name": "Afroaves", "rank": "clade", "common": "Raptors, Owls & Woodland Birds", "children": [
+      { "name": "Accipitrimorphae", "rank": "subclade", "common": "Hawks, Eagles & Vultures", "children": [
+        { "name": "Cathartiformes", "rank": "order", "children": ["Cathartidae"] },
+        { "name": "Accipitriformes", "rank": "order", "common": "Hawks, Eagles & Kites", "children": ["Sagittariidae", "Pandionidae", "Accipitridae"] }
+      ] },
+      { "name": "Strigiformes", "rank": "order", "common": "Owls", "children": ["Tytonidae", "Strigidae"] },
+      { "name": "Coraciimorphae", "rank": "subclade", "common": "Kingfishers, Hornbills & Woodpeckers", "children": [
+        { "name": "Coliiformes", "rank": "order", "children": ["Coliidae"] },
+        { "name": "Leptosomiformes", "rank": "order", "children": ["Leptosomidae"] },
+        { "name": "Trogoniformes", "rank": "order", "children": ["Trogonidae"] },
+        { "name": "Bucerotiformes", "rank": "order", "common": "Hornbills & Hoopoes", "children": ["Upupidae", "Phoeniculidae", "Bucerotidae"] },
+        { "name": "Coraciiformes", "rank": "order", "common": "Kingfishers, Rollers & Bee-eaters", "children": [
+          { "name": "Coracioidea", "rank": "superfamily", "common": "Rollers", "children": ["Brachypteraciidae", "Coraciidae"] },
+          "Meropidae",
+          { "name": "Alcedines", "rank": "suborder", "common": "Kingfishers, Todies & Motmots", "children": ["Todidae", "Momotidae", "Alcedinidae"] }
+        ] },
+        { "name": "Galbuliformes", "rank": "order", "common": "Jacamars & Puffbirds", "children": ["Galbulidae", "Bucconidae"] },
+        { "name": "Piciformes", "rank": "order", "common": "Woodpeckers, Toucans & Barbets", "children": [
+          { "name": "Ramphastides", "rank": "infraorder", "common": "Barbets & Toucans", "children": ["Megalaimidae", "Lybiidae", "Capitonidae", "Semnornithidae", "Ramphastidae"] },
+          { "name": "Picides", "rank": "infraorder", "common": "Honeyguides & Woodpeckers", "children": ["Indicatoridae", "Picidae"] }
+        ] }
+      ] }
+    ] },
+
+    { "name": "Australaves", "rank": "clade", "common": "Falcons, Parrots & Perching Birds", "children": [
+      { "name": "Cariamiformes", "rank": "order", "children": ["Cariamidae"] },
+      { "name": "Falconiformes", "rank": "order", "children": ["Falconidae"] },
+      { "name": "Psittaciformes", "rank": "order", "common": "Parrots", "children": [
+        "Strigopidae",
+        "Cacatuidae",
+        { "name": "Psittacoidea", "rank": "superfamily", "common": "True Parrots", "children": ["Psittacidae", "Psittaculidae"] }
+      ] },
+      { "name": "Passeriformes", "rank": "order", "common": "Perching Birds", "children": [
+        { "name": "Acanthisitti", "rank": "suborder", "children": ["Acanthisittidae"] },
+        { "name": "Tyranni", "rank": "suborder", "common": "Suboscines", "children": [
+          { "name": "Eurylaimides", "rank": "infraorder", "common": "Broadbills & Pittas", "children": ["Philepittidae", "Eurylaimidae", "Calyptomenidae", "Sapayoidae", "Pittidae"] },
+          { "name": "Tyrannides", "rank": "infraorder", "common": "New World Suboscines", "children": [
+            { "name": "Tyrannida", "rank": "parvorder", "common": "Tyrant Flycatchers & Allies", "children": ["Pipridae", "Cotingidae", "Tityridae", "Oxyruncidae", "Onychorhynchidae", "Tyrannidae"] },
+            { "name": "Furnariida", "rank": "parvorder", "common": "Ovenbirds, Antbirds & Allies", "children": ["Melanopareiidae", "Conopophagidae", "Thamnophilidae", "Grallariidae", "Rhinocryptidae", "Formicariidae", "Furnariidae"] }
+          ] }
+        ] },
+        { "name": "Passeri", "rank": "suborder", "common": "Songbirds", "children": [
+          { "name": "Menurides", "rank": "infraorder", "common": "Lyrebirds & Scrubbirds", "children": ["Menuridae", "Atrichornithidae"] },
+          { "name": "Climacterides", "rank": "infraorder", "common": "Bowerbirds & Australasian Treecreepers", "children": ["Climacteridae", "Ptilonorhynchidae"] },
+          { "name": "Meliphagides", "rank": "infraorder", "common": "Honeyeaters & Allies", "children": ["Maluridae", "Dasyornithidae", "Pardalotidae", "Acanthizidae", "Meliphagidae"] },
+          { "name": "Orthonychides", "rank": "infraorder", "common": "Logrunners & Australasian Babblers", "children": ["Orthonychidae", "Pomatostomidae"] },
+          { "name": "Corvides", "rank": "infraorder", "common": "Crows, Shrikes & Allies", "children": [
+            "Cinclosomatidae",
+            "Campephagidae",
+            "Mohouidae",
+            "Neosittidae",
+            { "name": "Malaconotoidea", "rank": "superfamily", "common": "Bushshrikes, Woodswallows & Allies", "children": ["Machaerirhynchidae", "Artamidae", "Rhagologidae", "Pityriasidae", "Aegithinidae", "Malaconotidae", "Platysteiridae", "Vangidae"] },
+            { "name": "Orioloidea", "rank": "superfamily", "common": "Orioles, Vireos & Whistlers", "children": ["Psophodidae", "Eulacestomatidae", "Oreoicidae", "Falcunculidae", "Paramythiidae", "Vireonidae", "Oriolidae", "Pachycephalidae"] },
+            { "name": "Corvoidea", "rank": "superfamily", "common": "Crows, Monarchs & Allies", "children": ["Rhipiduridae", "Dicruridae", "Monarchidae", "Corcoracidae", "Ifritidae", "Paradisaeidae", "Melampittidae", "Platylophidae", "Laniidae", "Corvidae"] }
+          ] },
+          { "name": "Passerides", "rank": "infraorder", "common": "Typical Songbirds", "children": [
+            "Cnemophilidae",
+            "Melanocharitidae",
+            "Notiomystidae",
+            "Callaeidae",
+            "Eupetidae",
+            "Chaetopidae",
+            "Picathartidae",
+            "Petroicidae",
+            { "name": "Sylviida", "rank": "parvorder", "common": "Warblers, Babblers, Larks & Allies", "children": [
+              { "name": "Paroidea", "rank": "superfamily", "common": "Tits & Allies", "children": ["Stenostiridae", "Hyliotidae", "Remizidae", "Paridae"] },
+              "Panuridae",
+              "Alaudidae",
+              "Nicatoridae",
+              "Macrosphenidae",
+              "Cisticolidae",
+              { "name": "Locustelloidea", "rank": "superfamily", "common": "Reed & Grass Warblers", "children": ["Acrocephalidae", "Donacobiidae", "Bernieridae", "Locustellidae"] },
+              { "name": "Hirundinoidea", "rank": "superfamily", "common": "Swallows & Cupwings", "children": ["Pnoepygidae", "Hirundinidae"] },
+              { "name": "Aegithaloidea", "rank": "superfamily", "common": "Leaf Warblers, Bushtits & Allies", "children": ["Hyliidae", "Aegithalidae", "Erythrocercidae", "Cettiidae", "Phylloscopidae"] },
+              { "name": "Sylvioidea", "rank": "superfamily", "common": "Babblers, Bulbuls & Allies", "children": ["Pycnonotidae", "Sylviidae", "Paradoxornithidae", "Zosteropidae", "Timaliidae", "Pellorneidae", "Leiothrichidae"] }
+            ] },
+            { "name": "Muscicapida", "rank": "parvorder", "common": "Thrushes, Wrens, Starlings & Allies", "children": [
+              { "name": "Bombycilloidea", "rank": "superfamily", "common": "Waxwings & Allies", "children": ["Dulidae", "Bombycillidae", "Ptiliogonatidae", "Hylocitreidae", "Hypocoliidae", "Mohoidae"] },
+              "Regulidae",
+              { "name": "Certhioidea", "rank": "superfamily", "common": "Wrens, Nuthatches & Creepers", "children": ["Tichodromidae", "Sittidae", "Salpornithidae", "Certhiidae", "Polioptilidae", "Troglodytidae"] },
+              { "name": "Muscicapoidea", "rank": "superfamily", "common": "Thrushes, Flycatchers & Starlings", "children": ["Elachuridae", "Buphagidae", "Mimidae", "Sturnidae", "Cinclidae", "Turdidae", "Muscicapidae"] }
+            ] },
+            { "name": "Passerida", "rank": "parvorder", "common": "Finches, Sparrows, Sunbirds & Allies", "children": [
+              { "name": "Nectarinioidea", "rank": "superfamily", "common": "Sunbirds, Flowerpeckers & Allies", "children": ["Promeropidae", "Modulatricidae", "Dicaeidae", "Nectariniidae", "Chloropseidae", "Irenidae"] },
+              "Peucedramidae",
+              "Urocynchramidae",
+              { "name": "Ploceoidea", "rank": "superfamily", "common": "Weavers & Waxbills", "children": ["Ploceidae", "Viduidae", "Estrildidae"] },
+              { "name": "Passeroidea", "rank": "superfamily", "common": "Sparrows, Pipits & Accentors", "children": ["Prunellidae", "Passeridae", "Motacillidae"] },
+              "Fringillidae",
+              { "name": "Emberizoidea", "rank": "superfamily", "common": "Buntings, Tanagers, New World Warblers & Allies", "children": ["Rhodinocichlidae", "Calcariidae", "Emberizidae", "Passerellidae", "Calyptophilidae", "Zeledoniidae", "Phaenicophilidae", "Nesospingidae", "Spindalidae", "Teretistridae", "Icteridae", "Parulidae", "Cardinalidae", "Mitrospingidae", "Thraupidae"] }
+            ] }
+          ] }
+        ] }
+      ] }
+    ] }
+  ]
+}

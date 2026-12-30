@@ -1,0 +1,27 @@
+# Your own posters: data, saved layouts, exports, and any third-party reference
+# material. Nothing in here is ever committed.
+local/
+
+# Downloaded source data and cached GBIF responses, and the default output of
+# build-taxonomy.mjs
+taxonomy-data/raw/
+taxonomy-data/dist/
+
+# Dependencies, builds and test output
+node_modules/
+app/dist/
+app/test-results/
+app/playwright-report/
+
+# Local tool and editor settings. The skills are part of the project.
+.claude/*
+!.claude/skills/
+app/.claude/
+.vscode/
+.idea/
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini

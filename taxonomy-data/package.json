@@ -1,0 +1,21 @@
+{
+  "name": "taxonomy-data",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Build nested taxonomy trees as JSON from the AOS/NACC bird checklist, AviList, any GBIF clade, or a curated species list. Standalone, zero-dependency, offline after the first fetch.",
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "bin": {
+    "build-taxonomy": "./build-taxonomy.mjs",
+    "taxonomy-posters": "./posters.mjs"
+  },
+  "scripts": {
+    "fetch": "node fetch-sources.mjs",
+    "build": "node build-taxonomy.mjs",
+    "posters": "node posters.mjs",
+    "test": "node --test"
+  },
+  "license": "MIT"
+}

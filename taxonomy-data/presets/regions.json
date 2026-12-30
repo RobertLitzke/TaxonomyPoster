@@ -1,0 +1,8 @@
+{
+  "_comment": "GADM level-1 ids for --region. Find more at https://gadm.org/ or via GBIF's occurrence search facets (facet=gadmGid).",
+  "wa": { "gadmGid": "USA.48_1", "label": "Washington State" },
+  "or": { "gadmGid": "USA.38_1", "label": "Oregon" },
+  "ca": { "gadmGid": "USA.5_1", "label": "California" },
+  "bc": { "gadmGid": "CAN.2_1", "label": "British Columbia" },
+  "ak": { "gadmGid": "USA.2_1", "label": "Alaska" }
+}

@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      # `npm run build` type-checks (tsc) before bundling.
+      - run: npm run build
+      - run: npx tsc -p tests
+      - run: npm run test:unit
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-test-traces
+          path: app/test-results
+
+  taxonomy-data:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: taxonomy-data
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      # No dependencies and no network: the tests answer for GBIF themselves.
+      - run: npm test
+      # AviList is the one real source that needs no network; use it as a new user would.
+      - run: node posters.mjs add birds-world --label "Birds of the world" --source avilist
+      - run: node posters.mjs build --all
+      - run: node posters.mjs list
