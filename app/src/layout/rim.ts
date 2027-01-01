@@ -1,5 +1,4 @@
-// What the two rim-walking fills (`perimeter.ts` and `drawn.ts`) share: the frame as one
-// closed loop, the direction field that turns label rows round it, the walk that spaces
+// The rim walk behind the Perimeter and Drawn fills: the frame as one closed loop, the direction field that turns label rows round it, the walk that spaces
 // rows along it, and the small relaxation helpers both finish with.
 
 import { ROTATE_BUCKET_DEG } from '../render/svg';
@@ -121,6 +120,28 @@ export function fieldDir(
   const u = Math.abs(x - cx) / halfW, v = Math.abs(y - cy) / halfH;
   const dx = (Math.sign(x - cx) * u ** (power - 1)) / halfW;
   const dy = (Math.sign(y - cy) * v ** (power - 1)) / halfH;
+  const tilt = Math.round(readingAngle(Math.atan2(dy, dx), Math.PI / 2) / ROTATE_BUCKET) * ROTATE_BUCKET;
+  const right = dx >= 0;
+  return { tilt, right, ...dirOf(tilt, right) };
+}
+
+/** How fast rows at the top and bottom turn with distance along the edge, and how late
+ *  rows at the sides do. */
+const LEAN_ALONG = 1.1;
+const LEAN_SIDE = 5;
+
+/**
+ * The direction field of a hand-tuned sheet: rows at the sides stay flat, and rows along
+ * the top and bottom lean outward in proportion to how far along the edge they are, by up
+ * to `lean` * 45 degrees at the corners. Distances are measured from (cx, cy), the hub,
+ * to each side of `rect`, so only the rows right above and below the hub stand upright.
+ */
+export function leanDir(x: number, y: number, cx: number, cy: number, rect: Box, lean: number): ReturnType<typeof fieldDir> {
+  const u = Math.abs(x - cx) / (x < cx ? cx - rect.minX : rect.maxX - cx);
+  const v = Math.abs(y - cy) / (y < cy ? cy - rect.minY : rect.maxY - cy);
+  // On a side edge (u = 1) the lean counts in full however little of it the top gets.
+  const across = Math.max(lean * u ** LEAN_ALONG, u ** 24);
+  const dx = Math.sign(x - cx) * across, dy = Math.sign(y - cy) * v ** LEAN_SIDE;
   const tilt = Math.round(readingAngle(Math.atan2(dy, dx), Math.PI / 2) / ROTATE_BUCKET) * ROTATE_BUCKET;
   const right = dx >= 0;
   return { tilt, right, ...dirOf(tilt, right) };

@@ -60,11 +60,15 @@ export interface Shaper {
   controls(lk: LayoutLink): LinkControls | null;
   /** Call after a first-ring node moves: the hub's anchors go by angle. */
   respread(): void;
+  /** Run `work`, which moves nothing: what siblings share is then worked out once. */
+  still(work: () => void): void;
 }
 
 /** Works out connectors from the nodes' current positions, so a search can move a node
- *  and reshape just the links it touches. With `live`, only the links among those nodes. */
-export function makeShaper(result: LayoutResult, hub: LayoutNode, live?: Set<LayoutNode>): Shaper {
+ *  and reshape just the links it touches. With `live`, only the links among those nodes.
+ *  With `peel`, siblings leave their shared stem from the outside in, so one further
+ *  round never rides it past a nearer one and has to cross back. */
+export function makeShaper(result: LayoutResult, hub: LayoutNode, live?: Set<LayoutNode>, peel = false): Shaper {
   const counts = leafCounts(result);
   const kids = new Map<LayoutNode, LayoutNode[]>();
   for (const n of result.nodes) {
@@ -75,8 +79,18 @@ export function makeShaper(result: LayoutResult, hub: LayoutNode, live?: Set<Lay
   const spokes = result.links.filter((lk) => lk.source === hub && (!live || live.has(lk.target)));
   let anchors = hubAnchors(hub, spokes);
 
+  const stems = new Map<LayoutNode, Vec | null>();
+  const fans = new Map<LayoutNode, { k: LayoutNode; turn: number; handle: number }[]>();
+  let holding = false;
+
   /** A node's stem: the one direction it is entered and left by. */
   const stemOf = (n: LayoutNode): Vec | null => {
+    if (!holding) return stemNow(n);
+    let v = stems.get(n);
+    if (v === undefined) { v = stemNow(n); stems.set(n, v); }
+    return v;
+  };
+  const stemNow = (n: LayoutNode): Vec | null => {
     const ch = kids.get(n);
     if (!ch || n === hub) return null;
     let mx = 0, my = 0, total = 0;
@@ -89,8 +103,37 @@ export function makeShaper(result: LayoutResult, hub: LayoutNode, live?: Set<Lay
     );
   };
 
+  /** Length of the source handle of a connector running (dx, dy) off a stem along `out`. */
+  const sourceHandle = (out: Vec, dx: number, dy: number, len: number, share: number): number => {
+    const dot = (out.x * dx + out.y * dy) / len;
+    const off = Math.acos(Math.max(-1, Math.min(1, dot))) / (Math.PI / 2);
+    return share * (1 - SIDEWAYS_SHORTEN * Math.min(1, off) ** 2) * len;
+  };
+  /** The shortest handle among siblings on `t`'s side of the stem and nearer to it. */
+  const peeled = (s: LayoutNode, t: LayoutNode, out: Vec, own: number): number => {
+    let fan = holding ? fans.get(s) : undefined;
+    if (!fan) {
+      // Each sibling's angle off the stem and the handle it would have by itself.
+      fan = (kids.get(s) ?? []).map((k) => {
+        const x = k.x - s.x, y = k.y - s.y, len = Math.hypot(x, y);
+        return { k, turn: Math.atan2(out.x * y - out.y * x, out.x * x + out.y * y), handle: len >= 1 ? sourceHandle(out, x, y, len, SOURCE_HANDLE) : Infinity };
+      });
+      if (holding) fans.set(s, fan);
+    }
+    const mine = fan.find((f) => f.k === t)!.turn;
+    let h = own;
+    for (const { turn, handle } of fan) if (turn * mine > 0 && Math.abs(turn) < Math.abs(mine)) h = Math.min(h, handle);
+    return h;
+  };
+
   return {
     respread: () => { anchors = hubAnchors(hub, spokes); },
+    still: (work) => {
+      stems.clear(); fans.clear();
+      holding = true;
+      work();
+      holding = false;
+    },
     controls: (lk) => {
       const s = anchors.get(lk.id) ?? lk.source;
       const t = lk.target;
@@ -105,9 +148,8 @@ export function makeShaper(result: LayoutResult, hub: LayoutNode, live?: Set<Lay
       const out = rim ?? stemOf(lk.source) ?? unit(dx, dy);
       const into = stemOf(t) ?? baseline(t, s);
 
-      const dot = (out.x * dx + out.y * dy) / len;
-      const off = Math.acos(Math.max(-1, Math.min(1, dot))) / (Math.PI / 2);
-      const h0 = (rim ? HUB_HANDLE : SOURCE_HANDLE) * (1 - SIDEWAYS_SHORTEN * Math.min(1, off) ** 2) * len;
+      let h0 = sourceHandle(out, dx, dy, len, rim ? HUB_HANDLE : SOURCE_HANDLE);
+      if (peel && !rim) h0 = peeled(lk.source, t, out, h0);
       const h1 = TARGET_HANDLE * len;
       return {
         sx: s.x, sy: s.y,
@@ -121,8 +163,8 @@ export function makeShaper(result: LayoutResult, hub: LayoutNode, live?: Set<Lay
 
 /** Give every connector its branch shape, replacing any curve it had. With `live`,
  *  only the links among those nodes, for a tree still being built. */
-export function drawCurves(result: LayoutResult, hub: LayoutNode, live?: Set<LayoutNode>): void {
-  const shaper = makeShaper(result, hub, live);
+export function drawCurves(result: LayoutResult, hub: LayoutNode, live?: Set<LayoutNode>, peel = false): void {
+  const shaper = makeShaper(result, hub, live, peel);
   for (const lk of result.links) {
     if (live && !live.has(lk.target)) continue;
     const k = shaper.controls(lk);
@@ -142,7 +184,7 @@ export function cubicAt(k: LinkControls, t: number, out: { x: number; y: number 
 
 /** Points roughly `step` apart along the links among `live` nodes. */
 export function wirePoints(result: LayoutResult, hub: LayoutNode, live: Set<LayoutNode>, step: number): { x: number; y: number }[] {
-  const shaper = makeShaper(result, hub, live);
+  const shaper = makeShaper(result, hub, live, true);
   const out: { x: number; y: number }[] = [];
   for (const lk of result.links) {
     if (!live.has(lk.target)) continue;
@@ -157,3 +199,19 @@ export function wirePoints(result: LayoutResult, hub: LayoutNode, live: Set<Layo
   }
   return out;
 }
+
+/** How far a connector comes back towards `hub` after having been further out: 0 for one
+ *  that only ever flows outward. */
+export function retreat(k: LinkControls, hub: { x: number; y: number }, samples: number): number {
+  const q = { x: 0, y: 0 };
+  let far = 0, lost = 0;
+  for (let i = 0; i <= samples; i++) {
+    cubicAt(k, i / samples, q);
+    const r = Math.hypot(q.x - hub.x, q.y - hub.y);
+    if (r > far) far = r; else if (far - r > lost) lost = far - r;
+  }
+  return lost;
+}
+
+/** Less retreat than this does not show. */
+export const RETREAT_SLACK = 3;

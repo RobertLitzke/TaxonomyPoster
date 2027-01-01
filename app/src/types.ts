@@ -39,6 +39,9 @@ export interface LayoutNode {
   tilt?: number;      // leaf-label rotation in radians (set by the fill algorithm)
   flipped?: boolean;  // mirror the label 180° about its pivot (up/down arrows) so it reads outward on the far side of the circle
   fontScale?: number; // per-node label size multiplier (+/- keys while dragging); 1 = default
+  /** On the hub only: its connectors leave facing their targets, kept a little apart,
+   *  rather than evenly spaced all round (the Perimeter fill sets this). */
+  spokes?: 'facing';
 }
 
 /** A user-set control point stored in the link's segment-relative frame:

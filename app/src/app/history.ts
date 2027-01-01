@@ -38,6 +38,7 @@ interface NodeState {
   tilt: number | undefined;
   flipped: boolean | undefined;
   fontScale: number | undefined;
+  spokes: LayoutNode['spokes'];
 }
 
 interface Snapshot {
@@ -67,7 +68,7 @@ function take(r: LayoutResult): Snapshot {
     nodes: r.nodes.slice(),
     nodeStates: r.nodes.map((n) => ({
       x: n.x, y: n.y, angle: n.angle, labelSide: n.labelSide, depth: n.depth, parent: n.parent,
-      tilt: n.tilt, flipped: n.flipped, fontScale: n.fontScale,
+      tilt: n.tilt, flipped: n.flipped, fontScale: n.fontScale, spokes: n.spokes,
     })),
     links: r.links.slice(),
     linkStates: r.links.map((l) => ({ source: l.source, curve: l.curve })),
@@ -199,6 +200,7 @@ function restore(s: Snapshot): void {
     n.parent = st.parent;
     if (st.tilt === undefined) delete n.tilt; else n.tilt = st.tilt;
     if (st.flipped === undefined) delete n.flipped; else n.flipped = st.flipped;
+    if (st.spokes === undefined) delete n.spokes; else n.spokes = st.spokes;
     if (st.fontScale === undefined) delete n.fontScale; else n.fontScale = st.fontScale;
   });
   r.links = s.links.slice();

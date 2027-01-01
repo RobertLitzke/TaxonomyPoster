@@ -1,10 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { pickNested } from '../../src/layout/drawn';
 import { fillFrameDown, frameForDown, layoutDown } from '../../src/layout/down';
 import { applyColoring, DEFAULT_CONFIG, layout } from '../../src/layout/radial';
 import { spaceOut } from '../../src/layout/spread';
 import { singlesInMiddle } from '../../src/layout/tree';
 import { reconcileLayout } from '../../src/layout/reconcile';
 import { importJson, layoutJson } from '../../src/render/export';
+import { spreadApart } from '../../src/render/svg';
 import { PALETTES } from '../../src/render/palette';
 import { BIRD_LADDER, setLadder } from '../../src/taxonomy/ranks';
 import { parseDataset } from '../../src/taxonomy/dataset';
@@ -118,11 +120,41 @@ describe('top-down layout', () => {
   });
 });
 
+describe('branches the Drawn fill nests', () => {
+  it('are small, hang off a much broader node and leave most of it on the edge', () => {
+    const r = radial();
+    const picked = pickNested(r.nodes, 1, 10, 2.5);
+    expect(picked.length).toBeGreaterThan(0);
+    for (const n of picked) {
+      expect(n.node.children?.length).toBeGreaterThan(0);
+      const under = (top: LayoutNode) => leavesOf(r).filter((l) => { let p: LayoutNode | undefined = l; while (p && p !== top) p = p.parent; return !!p; }).length;
+      expect(under(n)).toBeLessThanOrEqual(10);
+      expect(under(n.parent!)).toBeGreaterThanOrEqual(2.5 * under(n));
+      expect(picked).not.toContain(n.parent);
+    }
+    expect(pickNested(r.nodes, 0, 10, 2.5)).toEqual([]);
+  });
+});
+
+describe('spokes that face their targets', () => {
+  const near = (got: number[], want: number[]) => got.forEach((a, i) => expect(Math.abs(Math.sin((a - want[i]) / 2))).toBeCloseTo(0, 9));
+  it('leave alone when they have room, and spread about their middle when not', () => {
+    near(spreadApart([0, 1, 2], 0.5), [0, 1, 2]);
+    near(spreadApart([0, 1, 1.1, 3], 0.5), [0, 0.8, 1.3, 3]);
+    near(spreadApart([2], 0.5), [2]);
+    expect(spreadApart([], 0.5)).toEqual([]);
+  });
+  it('keep their distance across the join of the circle', () => {
+    near(spreadApart([-3.1, 0, 3.1], 0.5), [-Math.PI + 0.25, 0, Math.PI - 0.25]);
+  });
+});
+
 describe('layout files', () => {
   it.each([['radial', radial], ['down', down]] as const)('survive a save and a load (%s)', (layoutStyle, make) => {
     const r = make();
     const leaf = named(r, 'Prima speciesa');
     Object.assign(leaf, { tilt: 0.5, flipped: true, fontScale: 1.4 });
+    r.nodes.find((n) => !n.parent)!.spokes = 'facing';
     r.links[3].curve = { c1: { t: 0.3, u: 0.1 }, c2: { t: 0.6, u: -0.2 } };
     const text = layoutJson(r, { layoutStyle, paletteId: palette.id, dataset: { id: 'fictia' } } as never);
     setLadder(BIRD_LADDER);
@@ -131,6 +163,7 @@ describe('layout files', () => {
     expect(back.meta.dataset?.id).toBe('fictia');
     expect(back.result.flow).toBe(layoutStyle === 'down' ? 'down' : undefined);
     expect(named(back.result, 'Prima speciesa')).toMatchObject({ tilt: 0.5, flipped: true, fontScale: 1.4, parent: { node: { name: 'Prima' } } });
+    expect(back.result.nodes.find((n) => !n.parent)!.spokes).toBe('facing');
     expect(back.result.links[3].curve).toEqual(r.links[3].curve);
     expect(layoutJson(back.result, back.meta)).toBe(layoutJson(importJson(text).result, back.meta));
     expect(JSON.parse(layoutJson(back.result, back.meta)).nodes).toEqual(JSON.parse(text).nodes);

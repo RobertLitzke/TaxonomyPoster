@@ -11,11 +11,11 @@ import { fillFrame } from '../layout/fill';
 import { fillFrameCompact } from '../layout/compact';
 import { fillFramePerimeter } from '../layout/perimeter';
 import { fillFrameDown, frameForDown, layoutDown } from '../layout/down';
-import { DRAWN_DEFAULTS, fillFrameDrawn } from '../layout/drawn';
+import { fillFrameDrawn } from '../layout/drawn';
 import { enableDrag } from '../interaction/drag';
 import { enableCurveEdit } from '../interaction/curve';
 import { enableZoomPan, type ViewBox } from '../interaction/zoompan';
-import { addFrame, defaultFrame, GRID_MIN, type Frame } from '../interaction/frame';
+import { addFrame, defaultFrame, type Frame } from '../interaction/frame';
 import { enableDecorEdit } from '../interaction/decor';
 import type { FillOutcome } from '../ui/controls';
 import { escapeHtml } from '../ui/html';
@@ -30,7 +30,7 @@ import {
  *  the previous poster's editors put on `window`. */
 let editAbort: AbortController | null = null;
 
-/** Curves the Drawn fill wrote, by link, with the exact control points it set.
+/** Curves a fill (Drawn or Perimeter) wrote, by link, with the exact control points it set.
  *  Another fill removes a curve only while it still holds those points, so a
  *  curve pulled by hand afterwards (or loaded from a file) is kept. Keyed weakly:
  *  a new layout has new link objects, so stale entries never match. */
@@ -144,25 +144,30 @@ function runFill(result: LayoutResult, frame: Frame): FillOutcome {
   const h = session.handles!;
   // The fill algorithms arrange a hub; the top-down tree has its own.
   if (result.flow === 'down') return fillFrameDown(result, frame, leafOptions());
-  if (state.fillAlgorithm === 'drawn') {
-    state.gridSize = state.gridSize >= GRID_MIN ? state.gridSize : DRAWN_DEFAULTS.grid;
-    session.controls?.sync({ gridSize: state.gridSize });
+  // Two fills shape the connectors, so those curves go when another takes over;
+  // curves pulled by hand stay.
+  const shaped = (fill: () => FillOutcome): FillOutcome => {
     const before = new Map(result.links.map((lk) => [lk, lk.curve]));
-    const outcome = fillFrameDrawn(result, h, frame, { ...state.dataset?.entry.drawn, grid: state.gridSize, hideLeafCircles: state.hideLeafCircles });
+    const outcome = fill();
     for (const lk of result.links) {
       if (lk.curve && lk.curve !== before.get(lk)) drawnCurves.set(lk, { c1: lk.curve.c1, c2: lk.curve.c2 });
     }
     return outcome;
+  };
+  const { hideLeafCircles } = state;
+  for (const n of result.nodes) delete n.spokes;   // Perimeter and Drawn set it again
+  if (state.fillAlgorithm === 'drawn') {
+    return shaped(() => fillFrameDrawn(result, h, frame, { ...state.dataset?.entry.drawn, nest: state.nestFamilies, hideLeafCircles }));
   }
-  // Drawn is the one fill that shapes the connectors, so its curves go when
-  // another fill takes over; curves pulled by hand stay.
+  if (state.fillAlgorithm === 'perimeter') {
+    return shaped(() => fillFramePerimeter(result, h, frame, { ...state.dataset?.entry.perimeter, hideLeafCircles }));
+  }
   for (const lk of result.links) {
     const drawn = drawnCurves.get(lk);
     if (drawn && lk.curve && lk.curve.c1 === drawn.c1 && lk.curve.c2 === drawn.c2) lk.curve = undefined;
     drawnCurves.delete(lk);
   }
   if (state.fillAlgorithm === 'compact') return fillFrameCompact(result, h, frame, state.dataset?.entry.compact ?? {});
-  if (state.fillAlgorithm === 'perimeter') return fillFramePerimeter(result, h, frame, { ...state.dataset?.entry.perimeter, hideLeafCircles: state.hideLeafCircles });
   return fillFrame(result, h, frame);
 }
 

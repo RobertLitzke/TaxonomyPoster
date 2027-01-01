@@ -59,6 +59,7 @@ export interface ControlValues {
   gridSize: number;
   layoutStyle: LayoutStyle;
   fillAlgorithm: FillAlgorithm;
+  nestFamilies: boolean;
   title: TitleConfig;
 }
 
@@ -111,6 +112,7 @@ export interface ControlCallbacks extends ToolbarCallbacks {
   onFrameRemove: () => void;
   onGridChange: (value: number) => void;
   onFillAlgorithmChange: (algo: FillAlgorithm) => void;
+  onNestFamiliesChange: (on: boolean) => void;
   /** Fill the frame at this aspect ratio; false when it can't be read. */
   onFill: (aspect: string) => boolean;
   onLoadExample: () => void;
@@ -147,7 +149,7 @@ const FILL_ALGORITHMS: [FillAlgorithm, string][] = [
   ['compact', 'Compact (family blobs)'],
   ['classic', 'Classic (radial)'],
   ['perimeter', 'Perimeter (leaves line the edge)'],
-  ['drawn', 'Drawn (hand-tuned look)'],
+  ['drawn', 'Drawn (small families nested inside)'],
 ];
 
 const TITLE_CORNERS: [TitleConfig['corner'], string][] = [
@@ -427,7 +429,7 @@ export function buildControls(mount: HTMLElement, bar: HTMLElement, state: Contr
   const styleGroup = labelledGroup(arrangePanel, 'Layout style', 'layout-style');
   const styleSel = selectInput(LAYOUT_STYLES, state.layoutStyle, styleGroup, { id: 'layout-style' });
   let layoutStyle = state.layoutStyle;
-  const syncStyle = () => { layoutStyle = styleSel.value as LayoutStyle; algoSel.disabled = layoutStyle === 'down'; };
+  const syncStyle = () => { layoutStyle = styleSel.value as LayoutStyle; algoSel.disabled = layoutStyle === 'down'; syncNest(); };
   styleSel.addEventListener('change', () => {
     if (!cb.onLayoutStyleChange(styleSel.value as LayoutStyle)) styleSel.value = layoutStyle;
     syncStyle();
@@ -481,7 +483,10 @@ export function buildControls(mount: HTMLElement, bar: HTMLElement, state: Contr
 
   // fill algorithm
   const algoSel = selectInput(FILL_ALGORITHMS, state.fillAlgorithm, fillGroup, { id: 'fill-algo', label: 'Fill algorithm' });
-  algoSel.addEventListener('change', () => cb.onFillAlgorithmChange(algoSel.value as FillAlgorithm));
+  algoSel.addEventListener('change', () => { syncNest(); cb.onFillAlgorithmChange(algoSel.value as FillAlgorithm); });
+  const nestToggle = checkboxInput('Nest small families in open space', state.nestFamilies, cb.onNestFamiliesChange, fillGroup);
+  /** Only Drawn nests. */
+  const syncNest = () => { nestToggle.disabled = algoSel.disabled || algoSel.value !== 'drawn'; };
   syncStyle();
 
   const fillBtn = button('Fill frame', 'primary wide', () => checkAspect(cb.onFill(aspectInput.value)));
@@ -585,7 +590,8 @@ export function buildControls(mount: HTMLElement, bar: HTMLElement, state: Contr
     frameAspect: (aspect) => { aspectInput.value = aspect; checkAspect(true); },
     gridSize: (v) => grid.set(v),
     layoutStyle: (style) => { styleSel.value = style; syncStyle(); },
-    fillAlgorithm: (algo) => { algoSel.value = algo; },
+    fillAlgorithm: (algo) => { algoSel.value = algo; syncNest(); },
+    nestFamilies: (on) => { nestToggle.checked = on; },
     title: (t) => {
       titleShow.checked = t.show;
       titleInput.value = t.title;

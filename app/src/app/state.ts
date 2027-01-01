@@ -37,6 +37,8 @@ export interface AppState {
   fontId: string;
   depth: Rank;
   foldMonotypic: boolean;
+  /** The Drawn fill nests small families in open space inside the frame. */
+  nestFamilies: boolean;
   hideLeafCircles: boolean;
   intermediateTextStyle: boolean;
   taperBranches: boolean;
@@ -84,6 +86,7 @@ export const state: AppState = {
   fontId: 'caveat',
   depth: 'species',
   foldMonotypic: true,
+  nestFamilies: true,
   hideLeafCircles: true,
   intermediateTextStyle: true,
   taperBranches: false,
@@ -192,6 +195,7 @@ export function controlValues(): ControlValues {
     fontId: state.fontId,
     depth: state.depth,
     foldMonotypic: state.foldMonotypic,
+    nestFamilies: state.nestFamilies,
     hideLeafCircles: state.hideLeafCircles,
     intermediateTextStyle: state.intermediateTextStyle,
     taperBranches: state.taperBranches,
@@ -219,7 +223,7 @@ const SAVED_SETTINGS = [
   'paletteId', 'contrastOrders', 'familyColors', 'depthFade', 'cmykSafe', 'textInk',
   'colorSeed', 'fontId', 'intermediateTextStyle', 'hideLeafCircles', 'taperBranches',
   'vignette', 'grain', 'border', 'borderColor', 'borderInset', 'gridSize',
-  'depth', 'foldMonotypic', 'layoutStyle', 'fillAlgorithm',
+  'depth', 'foldMonotypic', 'layoutStyle', 'fillAlgorithm', 'nestFamilies',
 ] as const satisfies readonly (keyof AppState & keyof SavedMeta)[];
 
 type SavedSetting = typeof SAVED_SETTINGS[number];

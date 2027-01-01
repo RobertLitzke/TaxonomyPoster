@@ -108,9 +108,11 @@ src/
   layout/fill.ts         Classic fill: keep each node's angle, push it out to the frame
   layout/compact.ts      Compact fill: family blobs that curl into the frame
   layout/perimeter.ts    Perimeter fill: leaves line the frame edge
-  layout/drawn.ts        Drawn fill: the hand-tuned poster's rules
-  layout/rim.ts          the rim walk Perimeter and Drawn share
-  layout/untangle.ts     Drawn's last pass: local search against crossings
+  layout/drawn.ts        Drawn fill: Perimeter with small families nested inside
+  layout/nest.ts         finds open space for a nested branch
+  layout/rim.ts          the rim walk along the frame edge
+  layout/seats.ts        where a node sits in front of its children
+  layout/untangle.ts     their last pass: local search against crossings
   layout/curves.ts       connector shapes measured from a hand-tuned poster
   layout/geometry.ts     boxes, OBB collision, spatial grid, label measurement
   layout/reconcile.ts    fit a saved layout to a changed species list
@@ -159,17 +161,25 @@ label is written across if it fits the group's width and downward if not.
 **Perimeter** fill suits a poster whose leaves are many, long and all at one rank.
 It walks the leaves round the frame in tree order, one row each, measuring every
 row against the last few so they clear at both ends, and spends what is left as
-gaps at group boundaries. A parent of one leaf (an order of one family) continues
-that leaf's row. Only the remaining inner nodes relax; the rows stay as walked.
+gaps at group boundaries, widest between big branches. Rows lie flat at the sides and
+lean outward along the top and bottom as far as there is room, so few names stand
+upright. A parent of one leaf (an order of one family) continues that leaf's row. The
+other inner nodes sit just far enough in front of their children to fan them out, so a
+big group branches near the hub and a small one near the edge. The hub stays at the
+middle of the frame, and every connector flows from it to the edge: where one would
+double back, the child moves out or the parent moves in. A last search removes
+crossings. On a poster with few names, parents sit further in and the gaps even out, so
+the middle is not left bare. The curves land on `link.curve`, exactly where a hand edit
+goes, so they can be pulled about afterwards. When the names are too many
+for the edge, as with the 362 Pacific Northwest birds, crossings and overlaps remain.
 
-**Drawn** fill replays the rules of the hand-tuned PNW poster, measured from its
-saved layout, so it starts close to a finished sheet. Whole small branches go inside
-and the rest line the rim; every leaf label ends on a grid point; a node sits just
-far enough in front of its children to fan them out; siblings leave their parent as
-one stem and arrive along their label's baseline. Its curves land on `link.curve`,
-exactly where a hand edit goes, so they can be pulled about afterwards. It turns the
-snap grid on (12 units, or whatever the slider is set to). It takes a few seconds,
-and on a dense poster still leaves a few crossings to fix by hand.
+**Drawn** fill is the Perimeter fill with small families nested in the open space inside
+the frame, as a hand-tuned poster has them. `pickNested` takes whole small branches off
+much broader nodes, up to about a third of the names, and `layout/nest.ts` sets each one
+down where the space round it is widest. A branch with no room, or whose connectors cross
+something there, goes back to the edge. On a crowded sheet there may be no room for any.
+"Nest small families in open space" turns nesting off, which leaves the Perimeter fill.
+It tries several layouts, so it takes a few seconds.
 
 Ranks come from the data. `src/taxonomy/ranks.ts` holds the loaded dataset's
 ladder and answers every "is this rank a colour root / a leaf / italicised"

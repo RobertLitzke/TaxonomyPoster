@@ -152,6 +152,7 @@ async function boot(): Promise<void> {
     onFrameRemove: () => { state.frame = null; restyleOnly(); },
     onGridChange: (v) => { state.gridSize = v; retuneGrid(); },
     onFillAlgorithmChange: (algo: FillAlgorithm) => { state.fillAlgorithm = algo; },
+    onNestFamiliesChange: (on) => { state.nestFamilies = on; },
     onFill: (aspect) => {
       if (!parseAspect(aspect)) return false;
       if (aspect !== state.frameAspect) {

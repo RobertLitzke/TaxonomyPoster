@@ -18,8 +18,8 @@ The root sits in the centre and branches fan out to the species, as in the Birds
 | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
 | Classic   | Keeps each branch in its own wedge and pushes it out to the frame.                                                                                                   | Small, even trees                             |
 | Compact   | Stacks each family's species in a tight cluster beside its name, leaving open space between clusters.                                                                | A rough starting point for manual arrangement |
-| Perimeter | Lines species around the edge of the frame in tree order, with gaps between groups, and sweeps branches out to meet them.                                            | Trees with many long names                    |
-| Drawn     | Follows rules measured from a hand-arranged poster: large groups line the edge, small ones tuck inside, siblings share a stem, and a final pass untangles crossings. | Starting close to a finished poster           |
+| Perimeter | Lines species around the edge of the frame in tree order, with gaps between groups, and sweeps branches out from a centred hub.                                       | Trees with many long names                    |
+| Drawn     | The Perimeter fill, with small families nested in open space inside the frame where they fit without crossings. Nesting can be turned off.                           | Starting close to a finished poster           |
 
 After each fill, the app reports how many labels still overlap. Large posters with hundreds of species still benefit from a manual pass. This poster of the world's 252 bird families started with the Drawn fill:
 

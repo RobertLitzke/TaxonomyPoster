@@ -68,6 +68,7 @@ export interface LayoutMeta {
   depth?: string;
   /** "Fold single-species genera". */
   foldMonotypic?: boolean;
+  nestFamilies?: boolean;
   /** Hub-and-spoke or top-down; saves made before there was a choice are the former. */
   layoutStyle?: string;
   /** The fill algorithm the layout was arranged with. */
@@ -140,6 +141,7 @@ export function layoutJson(result: LayoutResult, meta: LayoutMeta = {}): string 
       lightJog: n.lightJog ?? 0,
       color: n.color,
       stroke: n.stroke,
+      ...(n.spokes ? { spokes: n.spokes } : {}),
     })),
     links: result.links.map((lk) => ({
       source: lk.source.id, target: lk.target.id, color: lk.color,
@@ -292,6 +294,7 @@ export function importJson(text: string): { result: LayoutResult; meta: LayoutMe
       labelSide: r.labelSide === 'left' ? 'left' : 'right',
       tilt: num(r.tilt),
       flipped: !!r.flipped,
+      ...(r.spokes === 'facing' ? { spokes: 'facing' as const } : {}),
       fontScale: fontScale !== undefined && fontScale > 0 ? fontScale : undefined,
     });
     raws.push(r);
@@ -355,6 +358,7 @@ export function importJson(text: string): { result: LayoutResult; meta: LayoutMe
     title: titleOf(m.title),
     depth: str(m.depth),
     foldMonotypic: bool(m.foldMonotypic),
+    nestFamilies: bool(m.nestFamilies),
     layoutStyle,
     fillAlgorithm: str(m.fillAlgorithm),
   };

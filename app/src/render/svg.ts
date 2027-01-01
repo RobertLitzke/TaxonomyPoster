@@ -315,12 +315,42 @@ function pathFromControls(k: LinkControls): string {
   return `M${k.sx.toFixed(1)},${k.sy.toFixed(1)} C${k.c1x.toFixed(1)},${k.c1y.toFixed(1)} ${k.c2x.toFixed(1)},${k.c2y.toFixed(1)} ${k.tx.toFixed(1)},${k.ty.toFixed(1)}`;
 }
 
+/** Least gap between spokes that face their targets, as a share of even spacing. */
+const FACING_GAP = 0.5;
+
+/** The angles nearest to `angles` (ascending) that keep `gap` between neighbours, all the
+ *  way round: each run that is too tight is spaced out about its own middle. */
+export function spreadApart(angles: number[], gap: number): number[] {
+  const n = angles.length;
+  // Start after the widest opening, so the two ends of the circle stay apart.
+  let first = 0, widest = -1;
+  for (let i = 0; i < n; i++) {
+    const open = i ? angles[i] - angles[i - 1] : angles[0] + Math.PI * 2 - angles[n - 1];
+    if (open > widest) { widest = open; first = i; }
+  }
+  const runs: { sum: number; count: number }[] = [];
+  for (let k = 0; k < n; k++) {
+    const i = (first + k) % n;
+    let run = { sum: angles[i] + (i < first ? Math.PI * 2 : 0) - k * gap, count: 1 };
+    while (runs.length && runs[runs.length - 1].sum / runs[runs.length - 1].count > run.sum / run.count) {
+      const prev = runs.pop()!;
+      run = { sum: prev.sum + run.sum, count: prev.count + run.count };
+    }
+    runs.push(run);
+  }
+  const out = new Array<number>(n);
+  let k = 0;
+  for (const { sum, count } of runs) for (let j = 0; j < count; j++, k++) out[(first + k) % n] = sum / count + k * gap;
+  return out;
+}
+
 /**
  * Spread the hub's outgoing links to evenly-spaced points on the hub's
  * perimeter, ordered by each target's current angle so no two ever cross.
  * The even ring is rotated to best-fit the targets, so a well-distributed set
  * of orders barely bends while a clustered one still leaves the hub at regular
  * intervals. Recomputed on every link update, so it tracks nodes as they drag.
+ * A hub marked `spokes: 'facing'` sends each link off towards its target instead.
  */
 export function hubAnchors(hub: LayoutNode, hubLinks: LayoutLink[]): Map<string, SrcAnchor> {
   const out = new Map<string, SrcAnchor>();
@@ -330,13 +360,19 @@ export function hubAnchors(hub: LayoutNode, hubLinks: LayoutLink[]): Map<string,
     .map((lk) => ({ lk, a: Math.atan2(lk.target.y - hub.y, lk.target.x - hub.x) }))
     .sort((p, q) => p.a - q.a);
   const step = (Math.PI * 2) / n;
+  const put = (lk: LayoutLink, ang: number): void => {
+    out.set(lk.id, { x: hub.x + hub.r * Math.cos(ang), y: hub.y + hub.r * Math.sin(ang), angle: ang });
+  };
+  if (hub.spokes === 'facing') {
+    spreadApart(withA.map((p) => p.a), step * FACING_GAP).forEach((ang, i) => put(withA[i].lk, ang));
+    return out;
+  }
   // Circular mean of (targetAngle_i - i*step) → best rotation for the even ring.
   let mx = 0, my = 0;
   withA.forEach((p, i) => { const d = p.a - i * step; mx += Math.cos(d); my += Math.sin(d); });
   const a0 = Math.atan2(my, mx);
   withA.forEach((p, i) => {
-    const ang = a0 + i * step;
-    out.set(p.lk.id, { x: hub.x + hub.r * Math.cos(ang), y: hub.y + hub.r * Math.sin(ang), angle: ang });
+    put(p.lk, a0 + i * step);
   });
   return out;
 }
