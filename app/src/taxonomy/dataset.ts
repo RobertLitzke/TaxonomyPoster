@@ -45,7 +45,7 @@ export interface DatasetEntry {
    *  files this is a partial override, so a display choice like "colour by order,
    *  not by class" can be retuned without rebuilding the data. */
   meta?: LadderSpec;
-  /** Display order for the first ring, coarse to fine. */
+  /** Display order for the first ring, and for any deeper siblings it names. */
   ringOrder?: string[];
   /** Per-dataset layout tweaks merged over DEFAULT_CONFIG. */
   layout?: { nodeScale?: number; hubRadius?: number; firstRing?: number; gapFrac?: number };

@@ -1,7 +1,8 @@
-// Tree plumbing shared by the fills: finding the hub, building a particle per node
-// with parent/children links, and the small walks the rim-based fills ask of it.
+// Tree plumbing shared by the layouts and fills: ordering siblings, finding the hub,
+// building a particle per node with parent/children links, and the small walks the
+// rim-based fills ask of it.
 
-import type { LayoutNode } from '../types';
+import type { LayoutNode, TaxonNode } from '../types';
 
 /** The node every fill pins: the root of the layout. */
 export function findHub(nodes: LayoutNode[]): LayoutNode | undefined {
@@ -42,4 +43,21 @@ export function partingDepth<T extends Leafy<T>>(a: T, b: T): number {
   let d = 0;
   while (d + 1 < pa.length && d + 1 < pb.length && pa[d + 1] === pb[d + 1]) d++;
   return d;
+}
+
+/** Siblings in the order `sequence` names them, the rest after them as they were. */
+export function inSequence(taxa: TaxonNode[], sequence: string[] = []): TaxonNode[] {
+  const at = (t: TaxonNode): number => { const i = sequence.indexOf(t.name); return i < 0 ? sequence.length : i; };
+  return [...taxa].sort((a, b) => at(a) - at(b));
+}
+
+/** Siblings for a fan: those with no members of their own go in the middle, where their
+ *  connectors run straight out instead of round the groups on either side. */
+export function singlesInMiddle(taxa: TaxonNode[]): TaxonNode[] {
+  const groups = taxa.filter((t) => t.children?.length), singles = taxa.filter((t) => !t.children?.length);
+  if (!groups.length || !singles.length) return taxa;
+  const half = groups.reduce((s, t) => s + t.count, 0) / 2;
+  let before = 0, at = 0;
+  while (at < groups.length && before + groups[at].count / 2 < half) before += groups[at++].count;
+  return [...groups.slice(0, at), ...singles, ...groups.slice(at)];
 }

@@ -14,10 +14,11 @@
 import type { LayoutLink, LayoutNode, LayoutResult, TaxonNode } from '../types';
 import { isColorRoot, rankIndex } from '../taxonomy/ranks';
 import type { Palette } from '../render/palette';
-import { circleLabelText, fitCircleLabel, textWidth } from '../render/labels';
 import type { FillOutcome } from '../ui/controls';
 import type { Frame } from '../interaction/frame';
 import { applyColoring, nodeRadius, type LayoutConfig, type LayoutOptions } from './radial';
+import { groupLabel, leafLabelLength } from './spread';
+import { inSequence } from './tree';
 
 /** How far above the page the shared "centre" sits; far enough that outward is
  *  vertical to well under a tenth of a degree across the widest poster. */
@@ -35,8 +36,6 @@ const ROW_GAP = 70;
 const MARGIN = 60;
 /** The rows spread out until the sheet is no wider than this for its height. */
 const MAX_ASPECT = 2.2;
-/** labels.ts estimates Caveat's width; the other poster fonts run wider. */
-const WIDTH_SAFETY = 1.2;
 
 export interface DownOptions extends LayoutOptions {
   hideLeafCircles?: boolean;
@@ -56,23 +55,6 @@ interface Item {
   width: number;
   x: number;
   vertical: boolean;
-}
-
-/** Size of a group's label as render/svg.ts will set it. */
-function groupLabel(node: TaxonNode, depth: number, textStyle: boolean): { w: number; h: number } {
-  const text = circleLabelText(node.common, node.name);
-  if (depth === 1 && !textStyle) return { w: textWidth(text.toUpperCase(), 17) * 1.5, h: 20 };
-  const fit = fitCircleLabel(text);
-  const fs = depth === 1 ? Math.max(fit.fontSize, 13) * 1.15 : Math.max(fit.fontSize, 12);
-  return {
-    w: Math.max(...fit.lines.map((l) => textWidth(l, fs))) * WIDTH_SAFETY,
-    h: fit.lines.length * fs * 1.02 + 4,
-  };
-}
-
-function leafLabelLength(node: TaxonNode, bothNames: boolean): number {
-  const text = bothNames ? circleLabelText(node.common, node.name) : node.common ?? node.name;
-  return textWidth(text, 15) * WIDTH_SAFETY + 12;
 }
 
 /** Rank rows, coarse to fine, over the groups that are actually in the tree. */
@@ -96,7 +78,7 @@ export function layoutDown(root: TaxonNode, palette: Palette, cfg: LayoutConfig,
     if (!isLeaf) lastGroupRow = Math.max(lastGroupRow, row);
     const r = nodeRadius(node, depth, cfg, textStyle);
     const label = isLeaf || depth === 0 ? { w: 0, h: 0 } : groupLabel(node, depth, textStyle);
-    const children = (node.children ?? []).map((c) => build(c, depth + 1, row));
+    const children = (depth ? inSequence(node.children ?? [], opts.ringOrder) : node.children ?? []).map((c) => build(c, depth + 1, row));
     const seq = opts.ringOrder;
     if (depth === 0 && seq?.length) {
       const at = (i: Item) => { const k = seq.indexOf(i.node.name); return k < 0 ? seq.length : k; };

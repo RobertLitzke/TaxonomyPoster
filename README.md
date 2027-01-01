@@ -54,6 +54,7 @@ Automatic layouts get you 80% of the way; the browser canvas handles the rest so
 - Click any connector to reshape it with two Bezier handles (double-click a handle to reset). Bent connectors keep their curve shape when you move the labels at either end.
 - Snap to a configurable grid (up to 100 px), zoom and pan smoothly, and step through 100 levels of undo/redo covering fills, frame changes, and images.
 - Drop SVG, PNG, JPG, or WebP illustrations straight onto the poster. Move, resize, rotate, flip, fade, and layer them behind or in front of the tree. Imported SVGs stay sharp as vector shapes (with scripts and external links stripped), and all artwork stays put through redraws, fills, and palette swaps.
+- Cut a photo out of a plain background, such as a white sky, with one click.
 
 ### Lettering, colour, and framing
 

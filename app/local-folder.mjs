@@ -30,7 +30,7 @@ const LOOPBACK = /^(localhost|127\.0\.0\.1|\[::1\]|[a-z0-9-]+\.localhost)(:\d+)?
 
 /** Only this machine, and only pages this server sent: another site open in the
  *  same browser must not be able to read or write the folder. */
-function allowed(req) {
+export function allowed(req) {
   const host = req.headers.host ?? '';
   if (!LOOPBACK.test(host)) return false;
   const origin = req.headers.origin;
@@ -39,22 +39,22 @@ function allowed(req) {
   return !site || site === 'same-origin' || site === 'none';
 }
 
-function send(res, status, body, type = 'application/json; charset=utf-8') {
+export function send(res, status, body, type = 'application/json; charset=utf-8') {
   res.statusCode = status;
   res.setHeader('Content-Type', type);
   res.setHeader('Cache-Control', 'no-store');
   res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
 }
 
-async function readBody(req) {
+export async function readBytes(req, max, tooLarge) {
   const chunks = [];
   let size = 0;
   for await (const c of req) {
     size += c.length;
-    if (size > MAX_BYTES) throw Object.assign(new Error('That layout is too large to save.'), { status: 413 });
+    if (size > max) throw Object.assign(new Error(tooLarge), { status: 413 });
     chunks.push(c);
   }
-  return Buffer.concat(chunks).toString('utf8');
+  return Buffer.concat(chunks);
 }
 
 async function sendFile(res, path) {
@@ -87,7 +87,7 @@ async function handle(root, req, res) {
       const path = join(dir, b);
       if (get) return sendFile(res, path);
       if (req.method === 'PUT') {
-        const text = await readBody(req);
+        const text = (await readBytes(req, MAX_BYTES, 'That layout is too large to save.')).toString('utf8');
         try { if (!Array.isArray(JSON.parse(text).nodes)) throw new Error(); } catch {
           return send(res, 400, { error: 'That is not a layout.' });
         }

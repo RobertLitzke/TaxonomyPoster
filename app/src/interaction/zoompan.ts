@@ -30,19 +30,20 @@ function mapping(vb: ViewBox, W: number, H: number): { s: number; tx: number; ty
 }
 
 export interface ZoomPanOptions {
-  /** The view to open at — the previous poster's, so a re-render doesn't reset
-   *  the zoom. Defaults to the whole poster. */
-  initial?: ViewBox | null;
+  /** The view to open at. */
+  initial: ViewBox;
+  /** The view a double-click goes back to, worked out when it is asked for. */
+  home: () => ViewBox;
   /** Called with the new view each time one is committed. */
   onChange?: (vb: ViewBox) => void;
   /** Aborted when this poster is replaced; cancels a pending commit. */
   signal?: AbortSignal;
 }
 
-export function enableZoomPan(svg: SVGSVGElement, fullW: number, fullH: number, opts: ZoomPanOptions = {}): void {
+export function enableZoomPan(svg: SVGSVGElement, fullW: number, opts: ZoomPanOptions): void {
   /** What the viewBox attribute currently says. */
-  const committed: ViewBox = opts.initial ? { ...opts.initial } : { x: 0, y: 0, w: fullW, h: fullH };
-  if (opts.initial) svg.setAttribute('viewBox', viewBoxAttr(committed));
+  const committed: ViewBox = { ...opts.initial };
+  svg.setAttribute('viewBox', viewBoxAttr(committed));
   /** The view the user is looking at (committed + any pending transform). */
   const vb: ViewBox = { ...committed };
   /** The element's box, measured only while no transform is applied. */
@@ -144,7 +145,7 @@ export function enableZoomPan(svg: SVGSVGElement, fullW: number, fullH: number, 
   // Double-click empty space resets the view.
   svg.addEventListener('dblclick', (ev) => {
     if ((ev.target as Element).closest('.node')) return;
-    vb.x = 0; vb.y = 0; vb.w = fullW; vb.h = fullH;
+    Object.assign(vb, opts.home());
     commit();
   });
 

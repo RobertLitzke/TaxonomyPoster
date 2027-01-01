@@ -43,8 +43,8 @@ for (const algorithm of ['compact', 'classic', 'perimeter', 'drawn']) {
       await expect.poll(() => snapshot(page)).not.toBe(start);
       const found = await problems(page);
       expect(found).toMatchObject({ outside: [], bad: 0 });
-      // These two can run out of room; they have to say so when they do.
-      if (['compact', 'classic'].includes(algorithm) && found.crossing.length) await expect(page.locator('#controls')).toContainText('overlaps remain');
+      // Classic can run out of room; it has to say so when it does.
+      if (algorithm === 'classic' && found.crossing.length) await expect(page.locator('#controls')).toContainText('overlaps remain');
       else expect(found.crossing).toEqual([]);
       const once = await snapshot(page);
       await clickAway(page);
@@ -55,6 +55,16 @@ for (const algorithm of ['compact', 'classic', 'perimeter', 'drawn']) {
     });
   }
 }
+
+test('the same fill gives the same poster in any window', async ({ page, site }) => {
+  const filled = async (width: number, height: number) => {
+    await page.setViewportSize({ width, height });
+    await go(page, `${site.url}?autofill=compact`);
+    return snapshot(page);
+  };
+  const first = await filled(1600, 1000);
+  for (const [w, h] of [[1600, 1050], [1100, 700], [2400, 1400]]) expect(await filled(w, h), `${w} x ${h}`).toBe(first);
+});
 
 test.describe('top-down', () => {
   test('draws, fills and leaves the fill choice disabled', async ({ poster: page }) => {

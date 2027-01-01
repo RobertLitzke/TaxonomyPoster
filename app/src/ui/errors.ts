@@ -18,13 +18,14 @@ export function clearError(): void {
 }
 
 let statusTimer: number | undefined;
-/** Say briefly, at the foot of the poster, that something worked. */
-export function showStatus(message: string): void {
+/** Say briefly, at the foot of the poster, that something worked; or, with `stay`, that
+ *  something is under way, until the next message. */
+export function showStatus(message: string, stay = false): void {
   const box = document.getElementById('app-status');
   if (!box) return;
   box.textContent = message;
   clearTimeout(statusTimer);
-  statusTimer = window.setTimeout(() => { box.textContent = ''; }, 6000);
+  if (!stay) statusTimer = window.setTimeout(() => { box.textContent = ''; }, 6000);
 }
 
 /** Wire the box's dismiss button. Called once at boot. */

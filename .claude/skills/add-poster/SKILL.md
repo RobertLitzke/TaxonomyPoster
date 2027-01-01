@@ -84,10 +84,13 @@ To change a poster, edit its `build` flags in `local/posters.json`, then
 Edit the entry in `local/posters.json`:
 
 - `layoutStyle`: `"down"` opens it as a top-down tree instead of hub and spoke.
-- `ringOrder`: scientific names of the first tier, in display order, so related groups sit together.
+- `ringOrder`: scientific names of the first tier, in display order, so related groups sit
+  together. Names from deeper tiers (the orders of a poster whose first tier is classes)
+  order those groups as well. A group drawn under its only member's name (an order of one
+  family, on a poster of families) has to be listed by that name.
 - `layout.nodeScale`: about 3.5 to 4 for a poster under 100 leaves.
-- `fillAlgorithm`: the default, Compact, crowds small families that have several genera and then
-  reports overlaps; `"classic"` or `"perimeter"` avoids that. `"drawn"` suits many long labels. `leafScientific: true` prints both names.
+- `fillAlgorithm`: the default is Compact. `"perimeter"` or `"drawn"` may fit a dense poster that Compact
+  reports overlaps on, and `"drawn"` suits many long labels. `leafScientific: true` prints both names.
 - `title`: `title`, `subtitle`, `region`, `source`, `show`, `corner`.
 
 The full list is `DatasetEntry` in `app/src/taxonomy/dataset.ts`.

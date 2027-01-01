@@ -94,6 +94,7 @@ export async function loadJson(text: string, reconcile = false): Promise<boolean
     recon = reconcileLayout(result, state.master, names, state.frame, state.foldMonotypic);
   }
   session.lastResult = result;
+  session.view = null;
   renderFrom(result, paletteById(state.paletteId));
   controls?.showWarnings(countLeaves(result), recon?.notFound ?? [], state.dataset?.unit.many);
   controls?.setDecorList(state.decor, session.selectedDecorId);

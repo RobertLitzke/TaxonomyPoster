@@ -24,6 +24,7 @@ export function writePosters(dir: string): void {
     datasets: [
       { id: 'fictia', label: 'Fictia', file: 'fictia.json' },
       { id: 'tall', label: 'Fictia, top-down', file: 'fictia.json', layoutStyle: 'down' },
+      { id: 'framed', label: 'Fictia, framed', file: 'fictia.json', frame: { ratioW: 3, ratioH: 2, x: -250, y: -110, w: 2190, h: 1460 } },
       { id: 'few', label: 'A few', file: 'fictia.json', preset: 'few.txt', exampleLabel: 'the few' },
     ],
   }));
@@ -32,6 +33,7 @@ export function writePosters(dir: string): void {
 interface Site { url: string; local: string }
 async function serve(local: string): Promise<{ url: string; close: () => Promise<void> }> {
   process.env.TAXONOMY_LOCAL = local;
+  process.env.BACKGROUND_REMOVER_URL = 'http://127.0.0.1:9';   // never the real one, if it is running
   const server = await createServer({ root: APP, cacheDir: join(local, '.vite'), logLevel: 'error', server: { port: 0, strictPort: false, open: false, hmr: false, watch: null } });
   await server.listen();
   return { url: server.resolvedUrls!.local[0], close: () => server.close() };

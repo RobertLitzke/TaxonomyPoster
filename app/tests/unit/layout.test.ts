@@ -1,13 +1,15 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { fillFrameDown, frameForDown, layoutDown } from '../../src/layout/down';
 import { applyColoring, DEFAULT_CONFIG, layout } from '../../src/layout/radial';
+import { spaceOut } from '../../src/layout/spread';
+import { singlesInMiddle } from '../../src/layout/tree';
 import { reconcileLayout } from '../../src/layout/reconcile';
 import { importJson, layoutJson } from '../../src/render/export';
 import { PALETTES } from '../../src/render/palette';
 import { BIRD_LADDER, setLadder } from '../../src/taxonomy/ranks';
 import { parseDataset } from '../../src/taxonomy/dataset';
-import { foldMonotypicGenera } from '../../src/taxonomy/resolver';
-import type { LayoutNode, LayoutResult } from '../../src/types';
+import { collapseSingleChildChains, foldMonotypicGenera, resolveSpecies } from '../../src/taxonomy/resolver';
+import type { LayoutNode, LayoutResult, TaxonNode } from '../../src/types';
 import { fixtureFile, fixtureTree, SPECIES_COUNT } from '../fixture';
 
 const palette = PALETTES[0];
@@ -83,6 +85,13 @@ describe('top-down layout', () => {
     const xs = ['Ultimales', 'Primales', 'Mediales'].map((n) => named(r, n).x);
     expect(xs).toEqual([...xs].sort((a, b) => a - b));
   });
+  it.each([['hub and spoke', layout, (n: LayoutNode) => n.angle], ['top-down', layoutDown, (n: LayoutNode) => n.x]])('follows it for deeper groups too (%s)', (_n, make, along) => {
+    const r = make(fixtureTree(), palette, DEFAULT_CONFIG, { ringOrder: ['Parvidae', 'Solidae', 'Pusilla'] });
+    for (const names of [['Parvidae', 'Solidae', 'Medidae'], ['Pusilla', 'Parva'], ['Prima', 'Secunda', 'Tertia']]) {
+      const at = names.map((n) => along(named(r, n)));
+      expect(at).toEqual([...at].sort((a, b) => a - b));
+    }
+  });
   it('handles a root with a single species', () => {
     const r = layoutDown({ name: 'R', rank: 'class', count: 1, children: [{ name: 'A b', rank: 'species', count: 1 }] }, palette, DEFAULT_CONFIG);
     expect(r.nodes.every((n) => Number.isFinite(n.x + n.y))).toBe(true);
@@ -154,6 +163,28 @@ describe('layout files', () => {
   });
 });
 
+describe('colours of a loaded save', () => {
+  beforeAll(useFixtureLadder);
+  const hues = (r: LayoutResult) => Object.fromEntries(r.nodes.filter((n) => n.depth).map((n) => [n.id, n.hue]));
+  const load = (r: LayoutResult) => importJson(layoutJson(r, { paletteId: palette.id })).result;
+
+  it.each([[{}], [{ familyColors: true, contrastOrders: true }], [{ cmykSafe: true }]])('are the ones it was drawn in (%o)', (opts) => {
+    const r = radial();
+    applyColoring(r, palette, opts);
+    expect(hues(load(r))).toEqual(hues(r));
+  });
+  it('win over a palette that has changed since', () => {
+    const old = { ...palette, hues: [...palette.hues].reverse() };
+    const r = radial();
+    applyColoring(r, old, { familyColors: true });
+    const back = load(r), want = hues(r);
+    for (const n of back.nodes.filter((x) => x.rank === 'order')) expect(n.hue).toBe(want[n.id]);
+    // The rest follow their order, to within the rounding of a hex colour.
+    const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    for (const n of back.nodes.filter((x) => x.depth)) rgb(n.hue).forEach((v, i) => expect(Math.abs(v - rgb(want[n.id])[i])).toBeLessThan(12));
+  });
+});
+
 describe('reconcile', () => {
   beforeAll(useFixtureLadder);
   const without = (gone: string[]) => speciesNames().filter((n) => !gone.includes(n));
@@ -170,17 +201,64 @@ describe('reconcile', () => {
     expect(named(r, 'Prima speciesa')).toMatchObject({ x: kept.x, y: kept.y, color: kept.color });
     expect(r.links).toHaveLength(r.nodes.length - 1);
   });
-  it.each([['radial', radial], ['down', down]])('adds species under their order and genus, and leaves the rest in place (%s)', (_n, make) => {
+  it.each([['radial', radial], ['down', down]])('adds species under their own groups, and leaves the rest in place (%s)', (_n, make) => {
     const r = make();
     reconcileLayout(r, fixtureTree(), without(['Sola speciesa']), null, false);
     const at = r.nodes.map((n) => [n.id, n.x, n.y]);
     const out = reconcileLayout(r, fixtureTree(), [...speciesNames(), 'Nihil nullum', 'Oneword'], null, false);
     expect(out.added).toBe(1);
     expect(out.notFound).toEqual(expect.arrayContaining(['Nihil nullum']));
-    // The missing family (Solidae) is not recreated: the genus goes on the deepest group still there.
-    expect(named(r, 'Sola speciesa').parent!).toMatchObject({ node: { name: 'Sola' }, parent: { node: { name: 'Mediales' } } });
+    // The missing family comes back, and as in a fresh render its only genus is not drawn.
+    expect(named(r, 'Sola speciesa').parent!).toMatchObject({ rank: 'family', node: { name: 'Solidae', common: 'Sol family' }, parent: { node: { name: 'Mediales' } } });
     expect(r.nodes.slice(0, at.length).map((n) => [n.id, n.x, n.y])).toEqual(at);
     expect(r.nodes.every((n) => Number.isFinite(n.x + n.y))).toBe(true);
     expect(r.links).toHaveLength(r.nodes.length - 1);
+  });
+
+  /** Each node's groups, top down, for comparing trees. */
+  const shape = (r: LayoutResult) => r.nodes.map((n) => {
+    const path: string[] = [];
+    for (let c: LayoutNode | undefined = n; c; c = c.parent) path.unshift(`${c.rank} ${c.node.name}`);
+    return path.join(' > ');
+  }).sort();
+  const fresh = (names: string[], fold: boolean) => {
+    const { tree } = resolveSpecies(fixtureTree(), names);
+    return layout(collapseSingleChildChains(fold ? foldMonotypicGenera(tree!) : tree!), palette, DEFAULT_CONFIG, {});
+  };
+  it.each([[true], [false]])('adding whole families and orders gives the groups a fresh render has (fold %s)', (fold) => {
+    for (const gone of [/^(Prima|Secunda|Tertia) /, /^Sola /, /^(Parva|Pusilla) /, /^(Ultima|Finis|Coda|Extrema) /, /^(Quarta|Quinta) /]) {
+      const r = fresh(speciesNames().filter((n) => !gone.test(n)), fold);
+      // A family left alone in its order keeps its place, so only orders with other families compare.
+      reconcileLayout(r, fixtureTree(), speciesNames(), null, fold);
+      expect(new Set(r.nodes.map((n) => n.id)).size).toBe(r.nodes.length);
+      expect(r.links).toHaveLength(r.nodes.length - 1);
+      for (const line of shape(r).filter((l) => gone.test(l.split(' > ').pop()!.replace(/^\w+ /, '')))) expect(shape(fresh(speciesNames(), fold))).toContain(line);
+    }
+  });
+  it('leaves collapsed groups collapsed', () => {
+    const some = speciesNames().filter((n) => !/^(Sola|Parva|Pusilla) /.test(n));
+    const r = fresh(some.filter((n) => n !== 'Media speciesb'), false);
+    reconcileLayout(r, fixtureTree(), some, null, false);
+    expect(named(r, 'Media speciesb').parent!.node.name).toBe('Mediales');
+    expect(named(r, 'Medidae')).toBeUndefined();
+  });
+});
+
+describe('hub-and-spoke label spacing', () => {
+  it('spaces heights out evenly, moving them as little as it can', () => {
+    expect(spaceOut([0, 50, 100], 10, 0, 200)).toEqual([0, 50, 100]);
+    expect(spaceOut([50, 50, 50], 10, 0, 200)).toEqual([40, 50, 60]);
+    expect(spaceOut([195, 200], 10, 0, 200)).toEqual([190, 200]);
+  });
+  it('puts species with no group of their own in the middle of the fan', () => {
+    const t = (name: string, count: number): TaxonNode => ({ name, rank: 'genus', count, ...(count > 1 ? { children: [{ name: `${name} a`, rank: 'species', count: 1 }] } : {}) });
+    expect(singlesInMiddle([t('A', 4), t('B', 3), t('C', 1), t('D', 1)]).map((n) => n.name)).toEqual(['A', 'C', 'D', 'B']);
+  });
+  it('leaves no two leaf names on top of each other', () => {
+    const r = layout(fixtureTree(), palette, DEFAULT_CONFIG);
+    for (const side of ['left', 'right']) {
+      const ys = leavesOf(r).filter((n) => n.labelSide === side).map((n) => n.y).sort((a, b) => a - b);
+      for (let i = 1; i < ys.length; i++) expect(ys[i] - ys[i - 1]).toBeGreaterThan(13.9);
+    }
   });
 });

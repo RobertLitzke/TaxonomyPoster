@@ -123,6 +123,41 @@ test('decor images undo, redo, and travel with a saved layout', async ({ poster:
   expect(await snapshot(page)).toBe(withDecor);
 });
 
+/** A bitmap drawn by `paint` (a function body given `c`, a 2D context 200 x 100). */
+async function addBitmap(page: Page, paint: string): Promise<void> {
+  const url = await page.evaluate((paint) => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 200, height: 100 });
+    new Function('c', paint)(canvas.getContext('2d'));
+    return canvas.toDataURL('image/jpeg', 0.9);
+  }, paint);
+  await page.setInputFiles('#panel-arrange input[type=file]', { name: 'bird.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(url.split(',')[1], 'base64') });
+  await page.waitForFunction(() => window.__decor.length === 1);
+}
+
+test('Cut out clears a plain background, leaves the subject where it was, and undoes', async ({ poster: page }) => {
+  await stage(page, 'Arrange');
+  await addBitmap(page, "c.fillStyle = '#fff'; c.fillRect(0, 0, 200, 100); c.fillStyle = '#235'; c.fillRect(120, 20, 60, 40);");
+  const image = page.locator('#stage [data-decor-id] image').first();
+  const before = (await image.boundingBox())!;
+  await button(page, 'Cut out bird.jpg').click();
+  await expect(page.locator('#app-status')).toContainText('Cut out bird.jpg');
+  const after = (await image.boundingBox())!;
+  const k = before.width / 200;
+  for (const [got, want] of [[after.x, before.x + 120 * k], [after.y, before.y + 20 * k], [after.width, 60 * k], [after.height, 40 * k]]) expect(Math.abs(got - want)).toBeLessThan(2);
+  expect(await image.getAttribute('href')).toMatch(/^data:image\/png/);
+  await clickAway(page);
+  await page.keyboard.press('Control+z');
+  await expect(image).toHaveAttribute('href', /^data:image\/jpeg/);
+});
+
+test('a busy background is left alone, with advice', async ({ poster: page }) => {
+  await stage(page, 'Arrange');
+  await addBitmap(page, "for (let x = 0; x < 200; x += 10) { c.fillStyle = `hsl(${x * 7} 90% 50%)`; c.fillRect(x, 0, 10, 100); }");
+  await button(page, 'Cut out bird.jpg').click();
+  await expect(page.locator('#app-error')).toContainText('not a plain colour');
+  await expect(page.locator('#stage [data-decor-id] image').first()).toHaveAttribute('href', /^data:image\/jpeg/);
+});
+
 test('a file that is no image is refused', async ({ poster: page }) => {
   await page.setInputFiles('#panel-arrange input[type=file]', { name: 'broken.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg') });
   await expect(page.locator('#app-error')).toContainText('not a readable SVG');

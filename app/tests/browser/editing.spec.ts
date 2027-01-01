@@ -34,6 +34,23 @@ test('a dragged node keeps its connector', async ({ poster: page }) => {
   expect(after.join()).not.toMatch(/NaN|undefined/);
 });
 
+test('dragging a group redraws the connectors that pass it', async ({ poster: page }) => {
+  // A group with a leaf beside it, on the same parent: the leaf's connector bends where the group is.
+  const { name, dx, dy } = await page.evaluate(() => {
+    const { nodes, cx, cy } = window.__lr;
+    const group = nodes.find((g) => g.depth > 1 && g.node.children?.length && nodes.some((n) => n.parent === g.parent && !n.node.children?.length))!;
+    return { name: group.node.name, dx: (cx - group.x) / 5, dy: (cy - group.y) / 5 };
+  });
+  const connectors = () => page.evaluate(() => [...document.querySelectorAll<SVGPathElement>('#stage [data-link-id]')].map((p) => p.dataset.centerD));
+  const start = await connectors();
+  await drag(page, name, dx, dy);
+  const dragged = await connectors();
+  expect(dragged).not.toEqual(start);
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+y');   // draws the whole poster again
+  expect(await connectors()).toEqual(dragged);
+});
+
 test('keys rotate and resize the selected label', async ({ poster: page }) => {
   const { x, y } = await labelAt(page, 'Media speciesb');
   await page.mouse.click(x, y);

@@ -16,7 +16,7 @@ import { runPreflight } from './render/preflight';
 import { buildControls } from './ui/controls';
 import { errorText, initErrorBox, showError } from './ui/errors';
 import { canRedo, canUndo, hasLayoutEdits, initHistory, onHistoryChange, redo, undo, type HistoryEvent } from './app/history';
-import { addDecorFiles, changeDecor, deleteDecor, initDecorDrop, selectDecor } from './app/decor';
+import { addDecorFiles, changeDecor, cutOutDecor, deleteDecor, initDecorDrop, selectDecor } from './app/decor';
 import {
   datasetLabels, fetchManifest, initialDatasetId, loadDataset, openingFrame, openTaxonomy, switchDataset,
 } from './app/datasets';
@@ -201,6 +201,7 @@ async function boot(): Promise<void> {
     onDecorAdd: (files) => { void addDecorFiles(files); },
     onDecorChange: changeDecor,
     onDecorDelete: deleteDecor,
+    onDecorCutOut: (id) => { void cutOutDecor(id); },
     onDecorSelect: selectDecor,
   });
 

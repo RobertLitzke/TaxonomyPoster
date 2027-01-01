@@ -6,9 +6,9 @@
 import type { Frame } from '../interaction/frame';
 import type { LayoutLink, LayoutNode, LayoutResult, TaxonNode } from '../types';
 import { circleLabelText, fitCircleLabel } from '../render/labels';
-import { shade, tint } from '../render/palette';
+import { shade, SPLICED_TINT, tint } from '../render/palette';
 import { isLeaf as isLeafRank, ladder, parentOfLeafRank } from '../taxonomy/ranks';
-import { leafCount, normalizeLeafName } from '../taxonomy/resolver';
+import { collapseSingleChildChains, foldMonotypicGenera, leafCount, normalizeLeafName, resolveSpecies } from '../taxonomy/resolver';
 import { childrenMap, recomputeDepths } from '../util/layout-tree';
 
 /** Which side of its spoke a new node's label reads on. */
@@ -76,7 +76,7 @@ export function insertSuperfamilies(result: LayoutResult, master: TaxonNode): nu
       hueIndex: order.hueIndex,
       hueShift: 0,
       lightJog: 0,
-      color: tint(order.color, 0.4),   // faint tint of the order hue for the tier
+      color: tint(order.color, SPLICED_TINT),   // faint tint of the order hue for the tier
       stroke: order.stroke,
       parent: order,
       labelSide: sideFor(angle),
@@ -120,8 +120,8 @@ export interface ReconcileResult {
  * the list are removed (and any ancestor left with no children is pruned away
  * too); species in the list but missing from the layout are added — each wired to
  * the correct taxonomic ancestors (created from the master taxonomy when they
- * aren't already in the layout) and parked in a tidy stack just OUTSIDE `frame`,
- * ready to drag into place. Every already-placed node keeps its position and
+ * aren't already in the layout and a fresh render of the list would show them) and
+ * parked in a tidy stack just OUTSIDE `frame`, ready to drag into place. Every already-placed node keeps its position and
  * color untouched; only brand-new nodes get positions/colors (inherited from
  * their branch). Mutates `result` in place and returns what changed.
  *
@@ -285,14 +285,35 @@ export function reconcileLayout(
     return anchor;
   };
 
-  /** Ensure the first-ring ancestor exists (only when that whole branch is new). */
-  const ensureOrder = (chain: TaxonNode[]): LayoutNode => {
-    const o = chain[0];
-    if (!o) return hub;
-    const key = `${o.rank}|${o.name}`;
-    let ln = index.get(key);
-    if (!ln) { ln = makeNode({ name: o.name, rank: o.rank, common: o.common, count: 0, children: [] }, hub, false); index.set(key, ln); }
-    return ln;
+  // The groups a fresh render of the target list would show above each species. A group
+  // with one subgroup absorbs it there, so a missing ancestor is often missing on purpose.
+  const shownAbove = new Map<string, Set<string>>();
+  const { tree } = resolveSpecies(master, targetNames);
+  const walkShown = (n: TaxonNode, path: string[]): void => {
+    if (!n.children?.length) { const k = normalizeLeafName(n.name); if (k) shownAbove.set(k, new Set(path)); return; }
+    for (const c of n.children) walkShown(c, [...path, `${n.rank}|${n.name}`]);
+  };
+  if (tree) walkShown(collapseSingleChildChains(foldMonotypic ? foldMonotypicGenera(tree) : tree), []);
+  // Ranks this poster draws: one it has nowhere (a save from before the data had
+  // subfamilies) is not started for the sake of a new species.
+  const ranksDrawn = new Set([ladder().blob, ...result.nodes.map((n) => n.rank)]);
+  const created = new Set<LayoutNode>();
+
+  /** The group a new genus or species belongs under, making the missing ones between
+   *  `anchor` and the genus. The first ring is made whenever the whole branch is new. */
+  const ensureGroups = (anchor: LayoutNode, chain: TaxonNode[], shown: Set<string> | undefined): LayoutNode => {
+    let parent = anchor;
+    const from = chain.findIndex((t) => index.get(`${t.rank}|${t.name}`) === anchor) + 1;
+    chain.slice(from).forEach((t, i) => {
+      if (t.rank === parentRank || isLeafRank(t.rank)) return;
+      const key = `${t.rank}|${t.name}`;
+      const firstRing = anchor === hub && i === 0;
+      if (!firstRing && !(shown?.has(key) && ranksDrawn.has(t.rank))) return;
+      parent = makeNode({ name: t.name, rank: t.rank, common: t.common, count: 0, children: [] }, parent, false);
+      index.set(key, parent);
+      created.add(parent);
+    });
+    return parent;
   };
 
   const addSpeciesLeaf = (parent: LayoutNode, sEntry: TaxonNode): void => {
@@ -350,12 +371,13 @@ export function reconcileLayout(
       // under Gaviiformes) — add this one the same flat way.
       addSpeciesLeaf(anchor, sEntry);
     } else {
-      const parent = anchor === hub ? ensureOrder(chain) : anchor;
+      const shown = shownAbove.get(k);
+      const parent = ensureGroups(anchor, chain, shown);
       if (canFold && (targetGenusCount.get(genusName) ?? 0) === 1) {
         // Sole species in its genus - a single folded leaf at the genus rank,
         // named with the binomial.
         makeNode({ name: sEntry.name, rank: parentRank as string, common: sEntry.common, count: leafCount(sEntry), children: [] }, parent, true);
-      } else if (parentRank) {
+      } else if (parentRank && !(created.has(parent) && !shown?.has(`${parentRank}|${genusName}`))) {
         const gn = makeNode({ name: genusName, rank: parentRank, count: 0, children: [] }, parent, false);
         genusNodeByName.set(genusName, gn);
         addSpeciesLeaf(gn, sEntry);

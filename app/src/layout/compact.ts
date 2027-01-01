@@ -4,7 +4,7 @@
 // The Classic algorithm (fill.ts) keeps each family in a STATIC angular wedge and
 // forces strictly-monotonic outward radius, so a big/deep family has nowhere to go
 // but a long radial "snake". Compact instead:
-//   • collapses intermediate genus/subfamily rings onto the family node,
+//   • stands a family's genera in a column beside it, in the order their species stack,
 //   • seeds each family's species as a short, steeply-tilted stacked cluster hugging
 //     the family node (not a full-radius fan),
 //   • integrates in Cartesian (x, y) so a cluster can curl into a 2-D blob and dip to
@@ -28,12 +28,14 @@ import {
   boundaryDist, boxExtents, boxReach, clamp, clampAnchor, computeObb, containPush, countObbOverlaps, forEachOverlap,
   measureBox, median, readingAngle, worldBox,
 } from './geometry';
-import { buildParts, findHub } from './tree';
+import { buildParts, findHub, leavesOf } from './tree';
 
 export interface CompactOptions {
   fillFactor: number;
   margin: number;
-  maxIters: number;
+  maxIters: number;     // cap on the gathering phase
+  settleIters: number;  // cap on the settling phase that follows
+  settleDecay: number;  // how much of each spring is left after one settling step
   overlapTol: number;
   moveTol: number;
   maxStep: number;
@@ -49,9 +51,9 @@ export interface CompactOptions {
   familySizePull: number; // pull big families inward to leave stack room
   minBackboneGap: number;
   // blob shape
-  kCohesion: number;    // *** blob-tightness knob: pull species to blob centroid ***
-  kAttach: number;      // pull members toward their family node
+  kCohesion: number;    // how firmly a blob's members hold their slots beside the family
   stackGapFrac: number; // row spacing as a fraction of label height
+  columnGap: number;    // clear connector length either side of a column of genera
   blobGap: number;      // clearance from family edge to first stack row
   blobRadialFrac: number; // slight outward bow of the seeded stack
   // crossings
@@ -62,6 +64,8 @@ export const COMPACT_DEFAULTS: CompactOptions = {
   fillFactor: 1.0,
   margin: 8,
   maxIters: 500,
+  settleIters: 1500,
+  settleDecay: 0.98,
   overlapTol: 1,
   moveTol: 0.3,
   maxStep: 8,
@@ -74,9 +78,9 @@ export const COMPACT_DEFAULTS: CompactOptions = {
   familyRingFrac: 0.72,
   familySizePull: 0.5,
   minBackboneGap: 24,
-  kCohesion: 0.10,
-  kAttach: 0.05,
+  kCohesion: 0.15,
   stackGapFrac: 1.15,
+  columnGap: 8,
   blobGap: 8,
   blobRadialFrac: 0.15,
   kNeighborhood: 0.06,
@@ -87,6 +91,7 @@ interface CP extends Obb {
   x: number; y: number;        // world position — the source of truth during relaxation
   rad: number; angle: number;  // derived from (x, y) at the top of each iteration
   tilt: number;
+  slotX: number; slotY: number; // place in its blob, from the blob root
   seedX: number; seedY: number; // seeded backbone position (anchor target)
   seedRad: number;
   seedAngle: number;           // home angle for the neighbourhood spring
@@ -110,6 +115,8 @@ function wrapPi(a: number): number {
   return ((a + Math.PI) % TWO_PI + TWO_PI) % TWO_PI - Math.PI;
 }
 
+const sideOf = (angle: number): LayoutNode['labelSide'] => (Math.cos(angle) >= 0 ? 'right' : 'left');
+
 export function fillFrameCompact(
   result: LayoutResult,
   handles: PosterHandles,
@@ -131,6 +138,7 @@ export function fillFrameCompact(
   const pmap = buildParts<CP>(nodes, (n) => ({
     n,
     x: 0, y: 0, rad: 0, angle: n.angle, tilt: 0,
+    slotX: 0, slotY: 0,
     seedX: 0, seedY: 0, seedRad: 0, seedAngle: n.angle,
     pinned: n === hubNode,
     isLeaf: !(n.node.children && n.node.children.length),
@@ -164,7 +172,8 @@ export function fillFrameCompact(
   const findOrderAnc = (p: CP): CP | undefined => { let c: CP | undefined = p; while (c && c.depth > 1) c = c.parent; return c && c.depth === 1 ? c : undefined; };
   for (const p of pmap.values()) { p.blobRoot = findBlobRoot(p); p.orderAnc = findOrderAnc(p); p.isBackbone = p.blobRoot === p; }
 
-  // Group each blob's leaf (species) and intermediate (collapsed genus/subfamily) members.
+  // Group each blob's leaf (species) and intermediate (genus/subfamily) members, in tree
+  // order: the stack then runs the way the genera do and their connectors stay uncrossed.
   const blobs = new Map<CP, Blob>();
   for (const p of pmap.values()) {
     if (p.isBackbone) blobs.set(p, { root: p, leaves: [], inter: [] });
@@ -175,7 +184,6 @@ export function fillFrameCompact(
     if (!b) continue;
     if (p.isLeaf) b.leaves.push(p); else b.inter.push(p);
   }
-  for (const b of blobs.values()) b.leaves.sort((a, c) => (a.n.node.name < c.n.node.name ? -1 : a.n.node.name > c.n.node.name ? 1 : 0));
 
   // --- seeding ---
   const hub = pmap.get(hubNode)!;
@@ -244,9 +252,21 @@ export function fillFrameCompact(
     const ut = { x: -Math.sin(famAngle), y: Math.cos(famAngle) };
     const cap = boundary * 0.9;
 
+    // The genera (and subfamilies) in a blob stand in columns between the family and the
+    // species, each level with its own species, so their connectors fan out in order.
+    const halfOut = (p: CP): number => (Math.abs(ur.x) * (p.box.maxX - p.box.minX) + Math.abs(ur.y) * (p.box.maxY - p.box.minY)) / 2;
+    const columns = new Map<number, number>();
+    for (const iv of b.inter) columns.set(iv.depth, Math.max(columns.get(iv.depth) ?? 0, halfOut(iv)));
+    let edge = columns.size ? halfOut(fam) : fam.n.r;
+    for (const [depth, half] of [...columns].sort((a, c) => a[0] - c[0])) {
+      columns.set(depth, edge + o.columnGap + half);
+      edge += o.columnGap + 2 * half;
+    }
+    if (columns.size) edge += o.columnGap;
+
     b.leaves.forEach((leaf, i) => {
       const row = i - (m - 1) / 2;
-      let offR = fam.n.r + o.blobGap + o.blobRadialFrac * rowGap * Math.abs(row);
+      let offR = edge + o.blobGap + o.blobRadialFrac * rowGap * Math.abs(row);
       let offT = rowGap * row;
       offR = clamp(offR, -cap, cap);
       offT = clamp(offT, -cap, cap);
@@ -257,22 +277,31 @@ export function fillFrameCompact(
       leaf.seedAngle = Math.atan2(leaf.y - fcy, leaf.x - fcx);
     });
 
-    // Collapsed intermediates: sit on the family node (tiny tangential jitter so
-    // repulsion can separate their circles). Cohesion keeps them there.
-    b.inter.forEach((it, i) => {
-      const j = (i + 1) * 0.7;
-      it.x = fam.x + ut.x * j; it.y = fam.y + ut.y * j;
-      it.seedX = it.x; it.seedY = it.y;
-      it.seedAngle = Math.atan2(it.y - fcy, it.x - fcx);
+    b.inter.forEach((iv) => {
+      const rows = leavesOf(iv);
+      const offT = rows.reduce((t, l) => t + (l.x - fam.x) * ut.x + (l.y - fam.y) * ut.y, 0) / rows.length;
+      const offR = columns.get(iv.depth)!;
+      iv.x = fam.x + ur.x * offR + ut.x * offT; iv.y = fam.y + ur.y * offR + ut.y * offT;
+      iv.seedX = iv.x; iv.seedY = iv.y;
+      iv.seedAngle = Math.atan2(iv.y - fcy, iv.x - fcx);
     });
+    for (const p of [...b.leaves, ...b.inter]) { p.slotX = p.x - fam.x; p.slotY = p.y - fam.y; }
   }
 
   // Backbone leaves (a species directly under an order → its own blob) keep a
   // spoke-aligned tilt. Tilt is fixed from here on, so each node's rotated box —
   // the space it must be given INSIDE the frame — is computed once here and used
   // to reserve room below, instead of only keeping the anchor inside.
+  // So is the side its label runs to: the side the tilt points away from the hub.
+  // Reading it off the final position instead would flip a name that had drifted
+  // past the vertical into space nobody had reserved for it.
   for (const p of pmap.values()) {
-    if (p.isLeaf && p.blobRoot === p && !p.pinned) p.tilt = readingAngle(p.n.angle, o.maxTilt);
+    if (p.isLeaf && !p.pinned) {
+      if (p.blobRoot === p) p.tilt = readingAngle(p.n.angle, o.maxTilt);
+      const side = sideOf(p.blobRoot.n.angle);
+      if (side !== p.n.labelSide) p.box = { ...p.box, minX: -p.box.maxX, maxX: -p.box.minX };
+      p.n.labelSide = side;
+    }
     p.ext = boxExtents(p);
     p.rad = Math.hypot(p.x - fcx, p.y - fcy);
     p.angle = Math.atan2(p.y - fcy, p.x - fcx);
@@ -330,10 +359,21 @@ export function fillFrameCompact(
   let stuck = 0;
   let lastInside = false;
 
-  for (let it = 0; it < o.maxIters; it++) {
+  // Two phases. Gathering pulls each blob together until the springs and the
+  // repulsion balance, which leaves names overlapping: a balance needs both sides
+  // pushing. Settling then lets go of the springs a little at a time until nothing
+  // overlaps, so a blob spreads only as far as its own names need.
+  let hold = 1;
+  let settling = false;
+  let settleStart = o.maxIters;
+
+  for (let it = 0; it < settleStart + o.settleIters; it++) {
     iterations = it + 1;
+    if (!settling && it >= settleStart) settling = true;
+    if (settling) hold *= o.settleDecay;
     const warmup = it < warmEnd;
-    const finalPhase = it > o.maxIters * 0.85;
+    const finalPhase = settling || it > o.maxIters * 0.85;
+    const kRep = o.kRep + (1 - o.kRep) * (1 - hold);
     const kBound = finalPhase ? Math.max(o.kBound, 1.0) : o.kBound;
 
     for (const p of parts) {
@@ -344,29 +384,23 @@ export function fillFrameCompact(
       computeObb(p, p.x, p.y, p);
     }
 
-    // (a) family cohesion — pull species/intermediates to the blob centroid and family.
+    // (a) family cohesion: hold each member to its slot beside the family.
     for (const b of blobs.values()) {
       const fam = b.root;
-      let sx = 0, sy = 0, k = 0;
-      for (const l of b.leaves) { sx += l.x; sy += l.y; k++; }
-      const cx = k ? sx / k : fam.x, cy = k ? sy / k : fam.y;
-      for (const l of b.leaves) {
-        l.fx += o.kCohesion * (cx - l.x) + o.kAttach * (fam.x - l.x);
-        l.fy += o.kCohesion * (cy - l.y) + o.kAttach * (fam.y - l.y);
-      }
-      for (const iv of b.inter) {           // collapsed intermediates cling harder
-        iv.fx += 2 * o.kAttach * (fam.x - iv.x);
-        iv.fy += 2 * o.kAttach * (fam.y - iv.y);
+      const k = hold * o.kCohesion;
+      for (const p of [...b.leaves, ...b.inter]) {
+        p.fx += k * (fam.x + p.slotX - p.x);
+        p.fy += k * (fam.y + p.slotY - p.y);
       }
     }
 
     // (b) soft angular-neighbourhood spring (the crossing knob, size-weighted) +
     // (c) RADIAL-only backbone anchor. Anchoring radius (not position) keeps the
     // frame filled while leaving each blob free to slide tangentially into gaps.
-    const anneal = 1 - (it / o.maxIters) * 0.7;
+    const anneal = hold * (1 - Math.min(1, it / o.maxIters) * 0.7);
     for (const p of free) {
       const err = wrapPi(p.angle - p.seedAngle);
-      const fTan = -neighborhoodK(p) * err * p.rad;
+      const fTan = -hold * neighborhoodK(p) * err * p.rad;
       p.fx += fTan * -Math.sin(p.angle);
       p.fy += fTan * Math.cos(p.angle);
       if (p.isBackbone && p.seedRad > 0) {
@@ -384,8 +418,8 @@ export function fillFrameCompact(
         if (hit.pen > maxPen) maxPen = hit.pen;
         const aFree = !A.pinned, bFree = !B.pinned;
         const share = aFree && bFree ? 0.5 : 1;
-        if (aFree) { A.fx += o.kRep * hit.px * share; A.fy += o.kRep * hit.py * share; }
-        if (bFree) { B.fx -= o.kRep * hit.px * share; B.fy -= o.kRep * hit.py * share; }
+        if (aFree) { A.fx += kRep * hit.px * share; A.fy += kRep * hit.py * share; }
+        if (bFree) { B.fx -= kRep * hit.px * share; B.fy -= kRep * hit.py * share; }
       });
 
       // (e) containment — push AABBs back inside the frame.
@@ -413,7 +447,8 @@ export function fillFrameCompact(
 
     lastInside = maxOut <= 0.5;
     if (!warmup && maxPen <= o.overlapTol && lastInside) break;
-    if (maxMove < o.moveTol) { if (++stuck >= 6) break; } else stuck = 0;
+    if (settling) continue;
+    if (maxMove < o.moveTol) { if (++stuck >= 6) settleStart = it + 1; } else stuck = 0;
   }
 
   // final containment + outward pass so the written-back positions are guaranteed
@@ -428,7 +463,7 @@ export function fillFrameCompact(
     p.n.x = p.x;
     p.n.y = p.y;
     p.n.angle = Math.atan2(p.y - fcy, p.x - fcx);
-    p.n.labelSide = Math.cos(p.n.angle) >= 0 ? 'right' : 'left';
+    if (!p.isLeaf) p.n.labelSide = sideOf(p.n.angle);
     p.n.tilt = p.isLeaf ? p.tilt : undefined;
   }
   result.cx = fcx;

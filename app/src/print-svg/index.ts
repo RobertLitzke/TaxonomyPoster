@@ -1,12 +1,7 @@
 // print-svg — physical print geometry for SVG export.
 //
-// VENDORED from the author's print-svg library. Change it there and
-// copy it back rather than editing it here. Being a copy of a whole library, it
-// keeps exports this app does not call (cropMarksFor, printSizeSummary,
-// pointsPerUnit's siblings, downloadSvgText, the size-preset helpers).
-//
-// Pure functions and types with no DOM access (download.ts is the one
-// exception, kept in its own module), so it also runs under Node.
+// A dependency-free library, copied into this repo so it builds on its own.
+// Being a whole library, it exports a few things this app does not call.
 
 export {
   MARK_CLEAR_IN, MARK_GAP_IN, MARK_LEN_IN, RECOMMENDED_BLEED_IN,

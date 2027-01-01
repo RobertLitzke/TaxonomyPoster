@@ -6,8 +6,9 @@
 import type { Frame } from '../interaction/frame';
 import type { CurveHandle, LayoutLink, LayoutNode, LayoutResult, TaxonNode } from '../types';
 import { parseDecorList, type DecorImage } from './decor';
-import { adjustHsl, paletteById, shade, type TextInk } from './palette';
-import { BIRD_LADDER, ladder, makeLadder, setLadder, type Ladder } from '../taxonomy/ranks';
+import { clampToGamut } from './cmyk';
+import { adjustHsl, paletteById, shade, SPLICED_TINT, tint, type TextInk } from './palette';
+import { BIRD_LADDER, isColorRoot, ladder, makeLadder, setLadder, type Ladder } from '../taxonomy/ranks';
 import {
   cropMarkGapIn, cropMarkSegments, cropMarkStrokeWidth, printGeometry, printHeaderComment,
   type Box, type PrintGeometry, type PrintOptions,
@@ -197,6 +198,38 @@ function isFrame(v: unknown): v is Frame {
 }
 
 /**
+ * Make each branch's `hue` agree with the colour it was saved in. A save from before its
+ * palette changed has hue numbers that now pick other colours, so a hue worked out from
+ * them would draw the branch's label in one colour and its saved connectors in another.
+ */
+function keepSavedHues(nodes: LayoutNode[]): void {
+  const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
+  /** The branch each node takes its hue from, and that branch's hue before correction. */
+  const roots = new Map<LayoutNode, LayoutNode | undefined>();
+  const rootOf = (n: LayoutNode): LayoutNode | undefined => {
+    const seen = new Set<LayoutNode>();   // parents in a damaged file can form a loop
+    let c: LayoutNode | undefined = n;
+    while (c && !isColorRoot(c.rank, c.depth) && !seen.has(c)) { seen.add(c); c = c.parent; }
+    return c && isColorRoot(c.rank, c.depth) ? c : undefined;
+  };
+  for (const n of nodes) roots.set(n, rootOf(n));
+
+  const moved = new Set<LayoutNode>();
+  // Shallow first: a superfamily added to an old save is a tint of its order's colour.
+  for (const n of nodes.filter((x) => roots.get(x) === x).sort((a, b) => a.depth - b.depth)) {
+    if (same(n.color, n.hue) || same(n.color, clampToGamut(n.hue))) continue;
+    const over = n.parent && roots.get(n.parent);
+    n.hue = over && same(n.color, tint(over.color, SPLICED_TINT)) ? over.hue : n.color;
+    moved.add(n);
+  }
+  for (const n of nodes) {
+    const root = roots.get(n);
+    if (!root || root === n || !moved.has(root)) continue;
+    n.hue = adjustHsl(root.hue, { dh: (n.hueShift ?? 0) - (root.hueShift ?? 0), dl: (n.lightJog ?? 0) - (root.lightJog ?? 0) });
+  }
+}
+
+/**
  * Rebuild a LayoutResult from a JSON string produced by {@link exportJson}. Each
  * node's minimal TaxonNode is reconstructed and re-parented from the flat list
  * (children arrays are repopulated from parent ids) so rendering — which keys
@@ -276,6 +309,7 @@ export function importJson(text: string): { result: LayoutResult; meta: LayoutMe
   }
 
   const nodes = [...byId.values()];
+  keepSavedHues(nodes);
   const links: LayoutLink[] = [];
   for (const lk of Array.isArray(data.links) ? data.links as unknown[] : []) {
     if (!lk || typeof lk !== 'object') continue;

@@ -253,6 +253,9 @@ function relToPoint(h: CurveHandle, sx: number, sy: number, dx: number, dy: numb
   return { x: sx + h.t * dx + h.u * -dy, y: sy + h.t * dy + h.u * dx };
 }
 
+/** How far towards the ring of groups it passes a leaf's connector turns. */
+const PASSING_BEND = 0.35;
+
 /**
  * Absolute cubic-Bezier control points for a link. A hand-edited `curve`
  * (segment-relative) wins; otherwise it's the classic radial elbow (control
@@ -261,8 +264,11 @@ function relToPoint(h: CurveHandle, sx: number, sy: number, dx: number, dy: numb
  * parallel into the text instead of arriving at a crooked radial angle. `src`
  * optionally overrides where the link leaves the source (a hub-perimeter point).
  * `bendEarly` makes the sideways move near the source and runs straight after it.
+ * `passing` is the ring of groups a leaf's connector has to get past: it turns before
+ * they do and runs out beside them, instead of swinging back across them.
  */
-function linkControls(lk: LayoutLink, cx: number, cy: number, src?: SrcAnchor, bendEarly = false): LinkControls {
+
+function linkControls(lk: LayoutLink, cx: number, cy: number, src?: SrcAnchor, bendEarly = false, passing?: LayoutNode[]): LinkControls {
   const s = lk.source, t = lk.target;
   const sx = src ? src.x : s.x, sy = src ? src.y : s.y;
   const tx = t.x, ty = t.y;
@@ -281,7 +287,11 @@ function linkControls(lk: LayoutLink, cx: number, cy: number, src?: SrcAnchor, b
 
   const sr = Math.hypot(sx - cx, sy - cy);
   const tr = Math.hypot(tx - cx, ty - cy);
-  const mr = (sr + tr) / 2;
+  let mr = (sr + tr) / 2;
+  if (passing) {
+    const ring = Math.min(...passing.map((n) => Math.hypot(n.x - cx, n.y - cy)));
+    mr = sr + Math.max(0, Math.min(tr, ring) - sr) * PASSING_BEND;
+  }
   const sa = src ? src.angle : Math.atan2(sy - cy, sx - cx);
   const c1x = cx + mr * Math.cos(sa), c1y = cy + mr * Math.sin(sa);
 
@@ -290,7 +300,7 @@ function linkControls(lk: LayoutLink, cx: number, cy: number, src?: SrcAnchor, b
   if (base !== null) {
     // Lock the target tangent to the label baseline → parallel flow into text.
     const ta = orientAngle(base, dx, dy);
-    const handle = Math.max(10, Math.abs(tr - sr) / 2);
+    const handle = Math.max(10, passing ? tr - mr : Math.abs(tr - sr) / 2);
     c2x = tx - handle * Math.cos(ta);
     c2y = ty - handle * Math.sin(ta);
   } else {
@@ -473,6 +483,9 @@ export function renderPoster(mount: HTMLElement, result: LayoutResult, palette: 
     height: '100%',
     xmlns: SVGNS,
     'font-family': fontFamily,
+    // Glyph widths that don't round to the on-screen scale: the fills measure labels
+    // here, and the same fill must not depend on the size of the window.
+    'text-rendering': 'geometricPrecision',
   });
   svg.style.display = 'block';
   svg.dataset.fullVb = `0 0 ${width} ${height}`; // remembered for export/reset
@@ -514,6 +527,13 @@ export function renderPoster(mount: HTMLElement, result: LayoutResult, palette: 
     ? Math.max(...nodes.filter((n) => n.node.children?.length).map((n) => n.y)) : -Infinity;
   const passesRows = (lk: LayoutLink): boolean => !lk.target.node.children?.length && lk.source.y < lowestGroup - 1;
 
+  // The groups under each node, which the connectors of its own leaves have to get past.
+  const groupsOf = new Map<LayoutNode, LayoutNode[]>();
+  for (const n of nodes) {
+    if (n.parent && n.depth > 1 && n.node.children?.length) groupsOf.set(n.parent, [...(groupsOf.get(n.parent) ?? []), n]);
+  }
+  const passing = (lk: LayoutLink): LayoutNode[] | undefined => (lk.target.node.children?.length ? undefined : groupsOf.get(lk.source));
+
   // When tapering, size each branch's thick (source) end by the species it
   // carries, relative to the richest tapered branch → that one hits TAPER_MAX_CAP.
   const isBranch = (lk: LayoutLink): boolean => isColorRoot(lk.target.rank, lk.target.depth);
@@ -532,7 +552,7 @@ export function renderPoster(mount: HTMLElement, result: LayoutResult, palette: 
 
   const linkEls = new Map<string, SVGPathElement>();
   for (const lk of links) {
-    const k = linkControls(lk, cx, cy, anchors.get(lk.id), passesRows(lk));
+    const k = linkControls(lk, cx, cy, anchors.get(lk.id), passesRows(lk), passing(lk));
     const centerD = pathFromControls(k);
     const tw = taperWidths(lk);
     const path = el('path', {});
@@ -743,7 +763,7 @@ export function renderPoster(mount: HTMLElement, result: LayoutResult, palette: 
 
   const redraw = (lk: LayoutLink) => {
     const path = linkEls.get(lk.id)!;
-    const k = linkControls(lk, cx, cy, anchors.get(lk.id), passesRows(lk));
+    const k = linkControls(lk, cx, cy, anchors.get(lk.id), passesRows(lk), passing(lk));
     const centerD = pathFromControls(k);
     const tw = taperWidths(lk);
     path.setAttribute('d', tw ? ribbonPath(k, tw.w0, tw.w1) : centerD);
@@ -761,6 +781,11 @@ export function renderPoster(mount: HTMLElement, result: LayoutResult, palette: 
     const affected = new Set<LayoutLink>();
     if (scope.links) for (const lk of scope.links) affected.add(lk);
     if (scope.nodes) for (const n of scope.nodes) for (const lk of linksByNode.get(n) ?? []) affected.add(lk);
+    // A leaf's connector bends by the groups beside it, so moving one redraws those too.
+    for (const n of scope.nodes ?? []) {
+      if (!n.parent || !groupsOf.get(n.parent)?.includes(n)) continue;
+      for (const lk of linksByNode.get(n.parent) ?? []) if (lk.source === n.parent && passing(lk)) affected.add(lk);
+    }
     // The hub's spokes leave evenly-spread perimeter points ordered by target
     // angle, so moving any one order re-anchors every spoke.
     if (hub && hubLinks.some((lk) => affected.has(lk))) {

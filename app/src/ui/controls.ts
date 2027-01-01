@@ -124,6 +124,8 @@ export interface ControlCallbacks extends ToolbarCallbacks {
   /** One image edited from the panel — opacity, or its back/front layer. */
   onDecorChange: (id: string, patch: Partial<DecorImage>) => void;
   onDecorDelete: (id: string) => void;
+  /** Remove a bitmap's background. */
+  onDecorCutOut: (id: string) => void;
   /** Select an image on the canvas (null clears). */
   onDecorSelect: (id: string | null) => void;
 }
@@ -543,7 +545,15 @@ export function buildControls(mount: HTMLElement, bar: HTMLElement, state: Contr
       del.title = 'Remove this image';
       del.setAttribute('aria-label', `Remove ${d.name}`);
 
-      row.append(name, layerBtn, opacity, del);
+      row.append(name);
+      if (d.kind === 'raster') {
+        const cut = button('Cut out', '', () => cb.onDecorCutOut(d.id));
+        cut.className = 'decor-mini';
+        cut.title = 'Remove the background and crop to the subject';
+        cut.setAttribute('aria-label', `Cut out ${d.name}`);
+        row.append(cut);
+      }
+      row.append(layerBtn, opacity, del);
       decorList.appendChild(row);
     }
   };

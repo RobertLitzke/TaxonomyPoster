@@ -44,6 +44,11 @@ detail down to** sets how deep the tree goes.
   free-floating silhouettes. A dropped SVG is sanitized (an allowlist of SVG elements and
   attributes; its `<style>` rules are applied inline and removed) and inlined as real vector
   shapes, because Illustrator and several RIPs will not render a nested SVG.
+- **Cut out**, beside a PNG/JPG in the image list, removes its background and crops it to the
+  subject. A plain background, such as a white sky, needs nothing else. For a busy one, have
+  BackgroundRemover running, a separate app that is not published yet: under `npm run dev`
+  or `npm run preview` its AI cutout is then used for every image. It is looked for
+  at `http://127.0.0.1:5211`, or `BACKGROUND_REMOVER_URL` if that is set.
 
 On the poster itself, drag any node to adjust it; connectors follow. Click a connector to
 pull its curve by two handles. A selected label can be rotated, flipped and resized from the
@@ -92,12 +97,13 @@ src/
   app/datasets.ts        fetch helpers, loading and switching posters
   app/layoutFile.ts      export and load of layout JSON (with reconcile)
   app/localFolder.ts     saving to and listing local/layouts/
-  app/decor.ts           adding decor images and the drop target
+  app/decor.ts           adding decor images, cutting them out, and the drop target
   app/history.ts         undo/redo: snapshots of the poster after each edit
   taxonomy/dataset.ts    parse a data file and its manifest entry
   taxonomy/ranks.ts      the loaded rank ladder; every rank question goes through it
   taxonomy/resolver.ts   prune the master tree to the species list; collapse to a depth
   layout/radial.ts       hub-and-cluster radial layout and colouring
+  layout/spread.ts       moves the radial layout's labels apart
   layout/down.ts         top-down tree layout and its fill
   layout/fill.ts         Classic fill: keep each node's angle, push it out to the frame
   layout/compact.ts      Compact fill: family blobs that curl into the frame
@@ -114,7 +120,8 @@ src/
   render/preflight.ts    print checks against the live SVG
   render/export.ts       layout JSON I/O and the Illustrator-ready SVG export
   render/decor.ts        decor images: load, sanitize, place
-  print-svg/             print geometry (trim, bleed, marks), vendored from a sibling library
+  render/cutout.ts       removing a plain background from a bitmap
+  print-svg/             print geometry (trim, bleed, marks), copied from a separate library
   interaction/           drag, curve handles, decor editing, crop frame, zoom/pan
   ui/toolbar.ts          File menu, poster picker, stages, undo and redo
   ui/controls.ts         the sidebar: each stage's settings
@@ -124,6 +131,7 @@ src/
 public/
   fonts/                 self-hosted woff2 fonts and their CSS (OFL, see OFL.txt)
 local-folder.mjs         Vite plugin that serves local/ and accepts saved layouts
+cutout.mjs               Vite plugin that passes images to BackgroundRemover, when it is running
 ```
 
 In development (`npm run dev`) the page also accepts

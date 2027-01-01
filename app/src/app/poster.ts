@@ -14,7 +14,7 @@ import { fillFrameDown, frameForDown, layoutDown } from '../layout/down';
 import { DRAWN_DEFAULTS, fillFrameDrawn } from '../layout/drawn';
 import { enableDrag } from '../interaction/drag';
 import { enableCurveEdit } from '../interaction/curve';
-import { enableZoomPan } from '../interaction/zoompan';
+import { enableZoomPan, type ViewBox } from '../interaction/zoompan';
 import { addFrame, defaultFrame, GRID_MIN, type Frame } from '../interaction/frame';
 import { enableDecorEdit } from '../interaction/decor';
 import type { FillOutcome } from '../ui/controls';
@@ -88,7 +88,7 @@ export function render(): void {
   const opts = { intermediateTextStyle: state.intermediateTextStyle, color: colorOpts(), ringOrder: state.dataset?.ringOrder };
   const result = state.layoutStyle === 'down'
     ? layoutDown(collapsed, palette, layoutConfig(), { ...opts, ...leafOptions() })
-    : layout(collapsed, palette, layoutConfig(), opts);
+    : layout(collapsed, palette, layoutConfig(), { ...opts, ...leafOptions() });
   session.lastResult = result;
   renderFrom(result, palette);
   session.controls?.showWarnings(matched, unmatched, state.dataset?.unit.many);
@@ -179,6 +179,23 @@ export function fillNow(): void {
   session.controls?.showFillStatus(outcome);
 }
 
+/** Room left round a framed poster, for the frame's ratio label and handles. */
+const VIEW_MARGIN = 36;
+
+/** The view that shows the whole poster: its canvas, or once it has a frame, the
+ *  frame plus anything drawn outside it (Reconcile parks new species there). */
+function wholePoster(svg: SVGSVGElement, result: LayoutResult): ViewBox {
+  const f = state.frame;
+  if (!f) return { x: 0, y: 0, w: result.width, h: result.height };
+  const art = svg.querySelector<SVGGElement>('g.nodes')!.getBBox();
+  const x = Math.min(f.x, art.x) - VIEW_MARGIN, y = Math.min(f.y, art.y) - VIEW_MARGIN;
+  return {
+    x, y,
+    w: Math.max(f.x + f.w, art.x + art.width) + VIEW_MARGIN - x,
+    h: Math.max(f.y + f.h, art.y + art.height) + VIEW_MARGIN - y,
+  };
+}
+
 /** Render an already-computed layout (used by render() and after Fill mutates
  *  positions), and attach the editors to the new SVG. */
 export function renderFrom(result: LayoutResult, palette: Palette): void {
@@ -227,14 +244,12 @@ export function renderFrom(result: LayoutResult, palette: Palette): void {
     signal,
   });
   enableCurveEdit(handles, result, signal);
-  // Keep the zoom across re-renders of the same poster; a different canvas size
-  // (another dataset) starts from the whole poster.
-  const view = session.view && session.view.w === result.width && session.view.h === result.height ? session.view.vb : null;
-  enableZoomPan(handles.svg, result.width, result.height, {
-    initial: view,
-    signal,
-    onChange: (vb) => { session.view = { vb, w: result.width, h: result.height }; },
-  });
+  // Keep the view across re-renders of the same poster, so resizing the frame does
+  // not move it; a different canvas size (another dataset) starts from the whole poster.
+  const home = () => wholePoster(handles.svg, result);
+  const keepView = (vb: ViewBox) => { session.view = { vb, w: result.width, h: result.height }; };
+  if (session.view?.w !== result.width || session.view.h !== result.height) keepView(home());
+  enableZoomPan(handles.svg, result.width, { initial: session.view!.vb, home, signal, onChange: keepView });
   // Moving the frame moves what is anchored to it (vignette, border, title).
   session.frameOverlay = state.frame ? addFrame(handles.svg, state.frame, restyleOnly, state.gridSize) : null;
 }

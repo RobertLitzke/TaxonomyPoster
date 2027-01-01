@@ -123,6 +123,9 @@ export function withTextInk(palette: Palette, mode: TextInk = 'palette'): Palett
 
 // --- color math -------------------------------------------------------------
 
+/** How much paler than its order a superfamily added to an old save is drawn. */
+export const SPLICED_TINT = 0.4;
+
 /** Mix a color toward white (amount 0..1) — for lighter tints. */
 export function tint(hex: string, amount: number): string {
   const [r, g, b] = parseHex(hex);

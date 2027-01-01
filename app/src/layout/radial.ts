@@ -4,6 +4,8 @@ import type { Palette } from '../render/palette';
 import { adjustHsl, colorDistance, shade, tint } from '../render/palette';
 import { clampToGamut } from '../render/cmyk';
 import { circleLabelText, fitCircleLabel } from '../render/labels';
+import { spreadLabels } from './spread';
+import { inSequence, singlesInMiddle } from './tree';
 
 /** Intermediate (non-leaf, below order) nodes show their name in-circle; report
  *  whether a node is one of those so radius and render stay in agreement. */
@@ -50,8 +52,11 @@ interface Interim {
   children: Interim[];
 }
 
-function buildInterim(node: TaxonNode, depth: number): Interim {
-  const children = (node.children ?? []).map((c) => buildInterim(c, depth + 1));
+function buildInterim(node: TaxonNode, depth: number, ringOrder?: string[]): Interim {
+  const taxa = node.children ?? [];
+  const named = taxa.some((t) => ringOrder?.includes(t.name));
+  const fan = !depth ? taxa : named ? inSequence(taxa, ringOrder) : singlesInMiddle(taxa);
+  const children = fan.map((c) => buildInterim(c, depth + 1, ringOrder));
   const leaves = children.length ? children.reduce((s, c) => s + c.leaves, 0) : 1;
   return { node, depth, leaves, a0: 0, a1: 0, angle: 0, children };
 }
@@ -98,9 +103,12 @@ export interface LayoutOptions {
   intermediateTextStyle?: boolean;
   /** Neighbor-aware coloring options resolved after layout (see {@link applyColoring}). */
   color?: ColorOpts;
-  /** Display sequence for the first ring, coarse to fine (see {@link orderOrders}).
+  /** Display sequence for the first ring, coarse to fine (see {@link orderOrders}), and
+   *  for any deeper siblings it names.
    *  Supplied per dataset; falls back to the curated bird sequence. */
   ringOrder?: string[];
+  /** Leaves carry both names, so their labels are longer. */
+  leafScientific?: boolean;
 }
 
 /** Neighbor-aware color settings. All three are resolved by {@link applyColoring}
@@ -491,7 +499,7 @@ export function resizeNodes(result: LayoutResult, opts: { intermediateTextStyle?
 }
 
 export function layout(root: TaxonNode, palette: Palette, cfg: LayoutConfig = DEFAULT_CONFIG, opts: LayoutOptions = {}): LayoutResult {
-  const it = buildInterim(root, 0);
+  const it = buildInterim(root, 0, opts.ringOrder);
 
   // Reorder the orders by ecological grouping (spreading large branches), then
   // center the largest order due east so its big fan opens into the wide side.
@@ -562,6 +570,7 @@ export function layout(root: TaxonNode, palette: Palette, cfg: LayoutConfig = DE
   walk(it, undefined, 0, 1);
 
   const result: LayoutResult = { nodes, links, width: cfg.width, height: cfg.height, cx, cy };
+  spreadLabels(result, { textStyle: !!opts.intermediateTextStyle, bothNames: !!opts.leafScientific });
   applyColoring(result, palette, opts.color);
   return result;
 }
